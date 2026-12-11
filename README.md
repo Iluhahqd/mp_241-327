@@ -4,6 +4,8 @@
 
 ![Окно редактора «Спектр»](examples/spektr.png)
 
+Второй учебный проект — [«Автопульс»](AutoPulse/), автожурнал с прогнозом расходов на обслуживание.
+
 ## Запуск
 
 Установите [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). Откройте `Spektr.slnx` в Visual Studio 2026 или папку репозитория в Visual Studio Code с расширением C# Dev Kit. Графическое приложение запускается в настольной среде.

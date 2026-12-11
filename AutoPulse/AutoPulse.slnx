@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AutoPulse.Cli/AutoPulse.Cli.csproj" />
+    <Project Path="src/AutoPulse.Core/AutoPulse.Core.csproj" />
+    <Project Path="src/AutoPulse.Desktop/AutoPulse.Desktop.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AutoPulse.Tests/AutoPulse.Tests.csproj" />
+  </Folder>
+</Solution>

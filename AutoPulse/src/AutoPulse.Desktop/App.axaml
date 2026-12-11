@@ -1,0 +1,118 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="AutoPulse.Desktop.App">
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="Background">#111816</SolidColorBrush>
+          <SolidColorBrush x:Key="Navigation">#17201D</SolidColorBrush>
+          <SolidColorBrush x:Key="Panel">#1B2521</SolidColorBrush>
+          <SolidColorBrush x:Key="Line">#303E37</SolidColorBrush>
+          <SolidColorBrush x:Key="Text">#F3F9F4</SolidColorBrush>
+          <SolidColorBrush x:Key="Muted">#A6B7AC</SolidColorBrush>
+          <SolidColorBrush x:Key="Accent">#BDF477</SolidColorBrush>
+          <SolidColorBrush x:Key="Selected">#304330</SolidColorBrush>
+          <SolidColorBrush x:Key="Track">#34453B</SolidColorBrush>
+          <SolidColorBrush x:Key="Overdue">#FFAF88</SolidColorBrush>
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="Background">#F4F7F2</SolidColorBrush>
+          <SolidColorBrush x:Key="Navigation">#E8F0E5</SolidColorBrush>
+          <SolidColorBrush x:Key="Panel">#FFFFFF</SolidColorBrush>
+          <SolidColorBrush x:Key="Line">#D6E2D6</SolidColorBrush>
+          <SolidColorBrush x:Key="Text">#17241B</SolidColorBrush>
+          <SolidColorBrush x:Key="Muted">#52665A</SolidColorBrush>
+          <SolidColorBrush x:Key="Accent">#2A6526</SolidColorBrush>
+          <SolidColorBrush x:Key="Selected">#DBEDD4</SolidColorBrush>
+          <SolidColorBrush x:Key="Track">#DBE6D9</SolidColorBrush>
+          <SolidColorBrush x:Key="Overdue">#A64724</SolidColorBrush>
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+      <FontFamily x:Key="AppFont">avares://AutoPulse.Desktop/Assets#Manrope</FontFamily>
+    </ResourceDictionary>
+  </Application.Resources>
+
+  <Application.Styles>
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Dark" Accent="#BDF477" />
+        <ColorPaletteResources x:Key="Light" Accent="#2A6526" />
+      </FluentTheme.Palettes>
+    </FluentTheme>
+    <Style Selector="Window">
+      <Setter Property="FontFamily" Value="{StaticResource AppFont}" />
+      <Setter Property="Background" Value="{DynamicResource Background}" />
+      <Setter Property="Foreground" Value="{DynamicResource Text}" />
+    </Style>
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="{DynamicResource Panel}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="20" />
+    </Style>
+    <Style Selector="Border.dataRow">
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+      <Setter Property="BorderThickness" Value="0,1,0,0" />
+      <Setter Property="Padding" Value="3,10" />
+    </Style>
+    <Style Selector="TextBlock.title">
+      <Setter Property="FontSize" Value="32" />
+      <Setter Property="FontWeight" Value="ExtraBold" />
+    </Style>
+    <Style Selector="TextBlock.section">
+      <Setter Property="FontSize" Value="17" />
+      <Setter Property="FontWeight" Value="ExtraBold" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.muted">
+      <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+    </Style>
+    <Style Selector="TextBlock.accentText">
+      <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+    </Style>
+    <Style Selector="TextBlock.overdue">
+      <Setter Property="Foreground" Value="{DynamicResource Overdue}" />
+    </Style>
+    <Style Selector="Button">
+      <Setter Property="CornerRadius" Value="9" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Padding" Value="12,7" />
+    </Style>
+    <Style Selector="Button.flat, Button.navigation, Button.scenario">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource Text}" />
+    </Style>
+    <Style Selector="Button.navigation, Button.scenario">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="Button.selected">
+      <Setter Property="Background" Value="{DynamicResource Selected}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Selected}" />
+      <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+    </Style>
+    <Style Selector="Button.primary">
+      <Setter Property="Background" Value="#BDF477" />
+      <Setter Property="BorderBrush" Value="#BDF477" />
+      <Setter Property="Foreground" Value="#17251B" />
+      <Setter Property="FontWeight" Value="ExtraBold" />
+    </Style>
+    <Style Selector="Button.primary:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#D3FFA3" />
+      <Setter Property="BorderBrush" Value="#D3FFA3" />
+      <Setter Property="Foreground" Value="#17251B" />
+    </Style>
+    <Style Selector="TextBox, ComboBox">
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Background" Value="{DynamicResource Background}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+    </Style>
+    <Style Selector="ProgressBar">
+      <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+      <Setter Property="Background" Value="{DynamicResource Track}" />
+      <Setter Property="MinHeight" Value="4" />
+    </Style>
+  </Application.Styles>
+</Application>

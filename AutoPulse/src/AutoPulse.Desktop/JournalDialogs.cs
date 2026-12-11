@@ -1,0 +1,245 @@
+using System.Globalization;
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Media;
+using AutoPulse.Core;
+
+namespace AutoPulse.Desktop;
+
+internal enum SaveDecision { Cancel, Discard, Save }
+
+internal static class JournalDialogs
+{
+    private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
+
+    public static Task<Journal?> EditCarAsync(Window owner, Journal? journal)
+    {
+        var name = Field("Автомобиль", journal?.Car ?? "", "Например, Kia Rio");
+        return ShowFormAsync(owner, journal is null ? "Новый автожурнал" : "Название автомобиля",
+            [("Марка и модель", name)], () => journal is null ? Journal.Empty(Value(name)) : journal.WithCar(Value(name)));
+    }
+
+    public static Task<Journal?> EditEntryAsync(Window owner, Journal journal, DateOnly today,
+        JournalEntry? original = null, MaintenancePlan? complete = null)
+    {
+        var title = Field("Описание", original?.Title ?? complete?.Title ?? "", "Например, заправка АИ-95");
+        var date = Field("Дата", FormatDate(original?.Date ?? today), "ГГГГ-ММ-ДД");
+        var lastReading = journal.Entries.LastOrDefault()?.Odometer;
+        var odo = Field("Пробег", Number(original?.Odometer ?? lastReading), "Километры");
+        var money = Field("Сумма", (original?.Amount ?? complete?.Budget ?? 0).ToString(Invariant), "Рубли");
+        var category = new ComboBox
+        {
+            ItemsSource = Enum.GetValues<JournalCategory>().Select(Labels.Category).ToArray(),
+            SelectedIndex = (int)(original?.Category ?? (complete is null ? JournalCategory.Fuel : JournalCategory.Service)),
+            IsEnabled = complete is null && (original is null || !journal.Plans.Any(plan => plan.LastEntryId == original.Id)),
+            HorizontalAlignment = HorizontalAlignment.Stretch
+        };
+        AutomationProperties.SetName(category, "Категория");
+
+        var heading = complete is not null ? "Завершить работу" : original is null ? "Новая запись" : "Изменить запись";
+        return ShowFormAsync(owner, heading,
+            [("Описание", title), ("Категория", category), ("Дата", date), ("Пробег, км", odo), ("Сумма, ₽", money)],
+            () =>
+            {
+                var entry = new JournalEntry(original?.Id ?? Guid.NewGuid(), ReadDate(date, today),
+                    ReadInteger(odo, "Пробег"), (JournalCategory)category.SelectedIndex, Value(title).Trim(), ReadAmount(money));
+                return complete is null ? journal.Put(entry) : journal.Complete(complete.Id, entry);
+            });
+    }
+
+    public static Task<Journal?> EditPlanAsync(Window owner, Journal journal, DateOnly today, MaintenancePlan? original = null)
+    {
+        var title = Field("Работа", original?.Title ?? "", "Например, замена масла");
+        var date = Field("Дата последнего выполнения", FormatDate(original?.LastDate ?? today), "ГГГГ-ММ-ДД");
+        var odo = Field("Пробег последнего выполнения",
+            Number(original?.LastOdometer ?? journal.Entries.LastOrDefault()?.Odometer), "Километры");
+        var days = Field("Интервал в днях", Number(original?.IntervalDays), "Необязательно");
+        var km = Field("Интервал в километрах", Number(original?.IntervalKm), "Необязательно");
+        var money = Field("Бюджет", (original?.Budget ?? 0).ToString(Invariant), "Рубли");
+
+        return ShowFormAsync(owner, original is null ? "Новая работа" : "Изменить работу",
+            [("Работа", title), ("Последняя дата", date), ("Пробег тогда, км", odo),
+             ("Интервал, дней", days), ("Интервал, км", km), ("Бюджет, ₽", money)],
+            () =>
+            {
+                var recorded = ReadDate(date, today);
+                var odometer = ReadInteger(odo, "Пробег");
+                var linkedEntry = original?.LastDate == recorded && original.LastOdometer == odometer
+                    ? original.LastEntryId : null;
+                return journal.Put(new MaintenancePlan(original?.Id ?? Guid.NewGuid(), Value(title).Trim(), recorded,
+                    odometer, ReadOptional(days, "Интервал в днях"), ReadOptional(km, "Интервал в км"),
+                    ReadAmount(money), linkedEntry));
+            });
+    }
+
+    public static Task<SaveDecision> AskSaveAsync(Window owner)
+    {
+        var window = Create("Сохранить изменения?", 510);
+        var cancel = Action("Отмена", () => window.Close(SaveDecision.Cancel));
+        var discard = Action("Не сохранять", () => window.Close(SaveDecision.Discard));
+        var save = Action("Сохранить", () => window.Close(SaveDecision.Save), primary: true);
+        window.Content = new StackPanel
+        {
+            Spacing = 14,
+            Children = { Heading("Сохранить изменения?"), Paragraph("В журнале есть несохранённые изменения."), Buttons(cancel, discard, save) }
+        };
+        return window.ShowDialog<SaveDecision>(owner);
+    }
+
+    public static Task<bool> ConfirmDeleteAsync(Window owner, string title)
+    {
+        var window = Create("Подтверждение удаления", 510);
+        var cancel = Action("Отмена", () => window.Close(false));
+        var remove = Action("Удалить", () => window.Close(true), primary: true);
+        window.Content = new StackPanel
+        {
+            Spacing = 14,
+            Children = { Heading("Подтверждение удаления"), Paragraph($"Удалить «{title}» из текущего журнала?"), Buttons(cancel, remove) }
+        };
+        return window.ShowDialog<bool>(owner);
+    }
+
+    public static Task ShowMessageAsync(Window owner, string title, string text)
+    {
+        var window = Create(title, 545);
+        window.Content = new StackPanel
+        {
+            Spacing = 14,
+            Children = { Heading(title), Paragraph(text), Buttons(Action("Закрыть", () => window.Close(), primary: true)) }
+        };
+        return window.ShowDialog(owner);
+    }
+
+    public static Task ShowHelpAsync(Window owner)
+    {
+        var window = Create("Справка Автопульса", 635);
+        var modifier = OperatingSystem.IsMacOS() ? "⌘" : "Ctrl";
+        var cli = new TextBox
+        {
+            FontFamily = FontFamily.Parse("monospace"),
+            AcceptsReturn = true, IsReadOnly = true, TextWrapping = TextWrapping.Wrap,
+            Text = """
+                autopulse demo demo.autopulse.json
+                autopulse show demo.autopulse.json
+                autopulse forecast demo.autopulse.json --days 90 --pace calm
+                autopulse --help
+                """
+        };
+        window.Content = new StackPanel
+        {
+            Spacing = 10,
+            Children =
+            {
+                Heading("Как читать прогноз"),
+                Paragraph("Темп по журналу — разница пробега между первой и последней датами в пределах 90 дней от последней записи. Сценарии меняют будущий темп на −40% или +40%. Дату с пометкой «по пробегу» считайте оценкой."),
+                Paragraph("В резерв входит ближайшее выполнение каждой работы, срок которой попадает в выбранный горизонт, включая работы с прошедшим сроком. Чтобы перенести следующую дату, отметьте работу выполненной в регламенте."),
+                Heading("Горячие клавиши"),
+                Paragraph($"F1 — справка\n{modifier}+N — новый журнал\n{modifier}+O — открыть\n{modifier}+S — сохранить\n{modifier}+Shift+S — сохранить как\n{modifier}+E — новая запись"),
+                Heading("Командная строка"),
+                cli,
+                Paragraph("Из репозитория используйте dotnet run --project src/AutoPulse.Cli -- перед параметрами команды."),
+                Buttons(Action("Закрыть", () => window.Close(), primary: true))
+            }
+        };
+        return window.ShowDialog(owner);
+    }
+
+    private static Task<Journal?> ShowFormAsync(Window owner, string title,
+        (string Label, Control Field)[] fields, Func<Journal> submit)
+    {
+        var window = Create(title, 530);
+        var panel = new StackPanel { Spacing = 9, Children = { Heading(title) } };
+        foreach (var (label, field) in fields)
+        {
+            var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("153,*"), ColumnSpacing = 10 };
+            grid.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, Classes = { "muted" } });
+            Grid.SetColumn(field, 1);
+            grid.Children.Add(field);
+            panel.Children.Add(grid);
+        }
+
+        var error = Paragraph("");
+        error.Classes.Add("overdue");
+        error.IsVisible = false;
+        panel.Children.Add(error);
+        var save = Action("Сохранить", () =>
+        {
+            try
+            {
+                window.Close(submit());
+            }
+            catch (ArgumentException exception)
+            {
+                error.Text = exception.Message;
+                error.IsVisible = true;
+            }
+        }, primary: true);
+        save.IsDefault = true;
+        panel.Children.Add(Buttons(Action("Отмена", () => window.Close()), save));
+        window.Content = panel;
+        return window.ShowDialog<Journal?>(owner);
+    }
+
+    private static Window Create(string title, double width)
+    {
+        var window = new Window
+        {
+            Title = title, Width = width, SizeToContent = SizeToContent.Height, CanResize = false,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner, Padding = new Thickness(20)
+        };
+        window.KeyDown += (_, args) =>
+        {
+            if (args.Key == Key.Escape)
+                window.Close();
+        };
+        return window;
+    }
+
+    private static Button Action(string title, Action execute, bool primary = false)
+    {
+        var button = new Button { Content = title };
+        button.Classes.Add(primary ? "primary" : "flat");
+        button.Click += (_, _) => execute();
+        return button;
+    }
+
+    private static StackPanel Buttons(params Button[] buttons)
+    {
+        var panel = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 6 };
+        foreach (var button in buttons)
+            panel.Children.Add(button);
+
+        return panel;
+    }
+
+    private static TextBox Field(string name, string text, string placeholder)
+    {
+        var field = new TextBox { Text = text, Watermark = placeholder };
+        AutomationProperties.SetName(field, name);
+        return field;
+    }
+
+    private static TextBlock Heading(string text) => new() { Text = text, Classes = { "section" } };
+    private static TextBlock Paragraph(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap };
+    private static string Value(TextBox field) => field.Text?.Trim() ?? "";
+    private static string FormatDate(DateOnly date) => date.ToString("yyyy-MM-dd", Invariant);
+    private static string Number(int? number) => number?.ToString(Invariant) ?? "";
+
+    private static DateOnly ReadDate(TextBox field, DateOnly today) =>
+        DateOnly.TryParseExact(Value(field), "yyyy-MM-dd", Invariant, DateTimeStyles.None, out var date)
+        && date >= Journal.FirstDate && date <= today
+            ? date : throw new ArgumentException("Укажите дату ГГГГ-ММ-ДД, начиная с 1900 года. Дата не может быть в будущем.");
+
+    private static int ReadInteger(TextBox field, string name) =>
+        int.TryParse(Value(field), NumberStyles.None, Invariant, out var number)
+            ? number : throw new ArgumentException($"Поле «{name}» принимает целое неотрицательное число.");
+
+    private static int? ReadOptional(TextBox field, string name) => Value(field).Length == 0 ? null : ReadInteger(field, name);
+
+    private static decimal ReadAmount(TextBox field) =>
+        decimal.TryParse(Value(field).Replace(',', '.'), NumberStyles.AllowDecimalPoint, Invariant, out var value)
+            ? value : throw new ArgumentException("Укажите сумму числом, например 1500,50.");
+}
