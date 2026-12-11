@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Spektr.Cli/Spektr.Cli.csproj" />
+    <Project Path="src/Spektr.Core/Spektr.Core.csproj" />
+    <Project Path="src/Spektr.Desktop/Spektr.Desktop.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Spektr.Tests/Spektr.Tests.csproj" />
+  </Folder>
+</Solution>
