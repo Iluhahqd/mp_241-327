@@ -2,7 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="AutoPulse.Desktop.MainWindow"
         Title="Автопульс — журнал автомобиля"
-        Width="1160" Height="810" MinWidth="880" MinHeight="600"
+        Width="1160" Height="810" MinWidth="935" MinHeight="600"
         WindowStartupLocation="CenterScreen">
   <Grid ColumnDefinitions="205,*" RowDefinitions="64,*,36">
     <Border Grid.RowSpan="3" Background="{DynamicResource Navigation}" BorderBrush="{DynamicResource Line}"
@@ -18,9 +18,34 @@
         </StackPanel>
 
         <StackPanel Grid.Row="1" Margin="14,10" Spacing="5">
-          <Button Name="ForecastNav" Classes="navigation" Click="ShowForecast">Прогноз</Button>
-          <Button Name="JournalNav" Classes="navigation" Click="ShowJournal">Журнал</Button>
-          <Button Name="PlansNav" Classes="navigation" Click="ShowPlans">Регламент</Button>
+          <Button Name="ForecastNav" Classes="navigation" Click="ShowForecast">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.6"
+                    StrokeJoin="Round" StrokeLineCap="Round" Data="M2 17 L8 10 L13 14 L22 4 M15 4 L22 4 L22 11" Stretch="Uniform" Width="18" Height="18" />
+              <TextBlock Text="Прогноз" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Name="JournalNav" Classes="navigation" Click="ShowJournal">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.6"
+                    StrokeJoin="Round" StrokeLineCap="Round" Data="M5 3 H19 V21 H5 Z M9 8 H15 M9 12 H15 M9 16 H12" Stretch="Uniform" Width="18" Height="18" />
+              <TextBlock Text="Журнал" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Name="ExpensesNav" Classes="navigation" Click="ShowExpenses">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.6"
+                    StrokeJoin="Round" StrokeLineCap="Round" Data="M3 20 H21 M5 17 V11 H8 V17 Z M11 17 V4 H14 V17 Z M17 17 V8 H20 V17 Z" Stretch="Uniform" Width="18" Height="18" />
+              <TextBlock Text="Расходы" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Name="PlansNav" Classes="navigation" Click="ShowPlans">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.6"
+                    StrokeJoin="Round" StrokeLineCap="Round" Data="M4 5 H20 V21 H4 Z M4 10 H20 M8 3 V7 M16 3 V7 M8 15 L11 18 L16 13" Stretch="Uniform" Width="18" Height="18" />
+              <TextBlock Text="Регламент" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
         </StackPanel>
 
         <StackPanel Grid.Row="2" Margin="14,0,14,16" Spacing="10">
@@ -31,6 +56,7 @@
               <Button Click="RenameCar" Classes="flat" Padding="0,3" FontSize="12">Изменить авто</Button>
             </StackPanel>
           </Border>
+          <Button Name="DemoButton" Classes="navigation" Click="LoadDemo">Открыть пример</Button>
           <ComboBox Name="ThemeBox" SelectionChanged="ThemeChanged" HorizontalAlignment="Stretch"
                     AutomationProperties.Name="Тема оформления">
             <ComboBoxItem Content="Тёмная тема" />
@@ -81,13 +107,15 @@
                   <GradientStop Color="#49683A" Offset="1" />
                 </LinearGradientBrush>
               </Border.Background>
-              <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
+              <Grid RowDefinitions="Auto,Auto,Auto,*,Auto,Auto">
                 <TextBlock Text="Резерв на обслуживание" Foreground="#D5ECCC" FontSize="14" FontWeight="Bold" />
                 <TextBlock Grid.Row="1" Name="ReserveLabel" Foreground="#F3FFDE" FontWeight="ExtraBold"
                            FontSize="37" TextTrimming="CharacterEllipsis" />
                 <TextBlock Grid.Row="2" Name="ReserveDetail" Foreground="#E2F3D7" TextWrapping="Wrap" />
                 <TextBlock Grid.Row="4" Name="ReserveDifference" Foreground="#D5ECCC" FontSize="12"
                            TextWrapping="Wrap" Margin="0,13,0,0" />
+                <Button Grid.Row="5" Classes="flat" Foreground="#E9FFD8" FontSize="13"
+                        Padding="0,4" Margin="0,6,0,0" Click="ExplainForecast">Как рассчитан прогноз?</Button>
               </Grid>
             </Border>
 
@@ -110,14 +138,56 @@
           </Border>
         </StackPanel>
 
+        <StackPanel Name="ExpensesPage" Spacing="16" IsVisible="False">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="Расходы" Classes="title" />
+            <ComboBox Grid.Column="1" Name="ReportPeriod" Width="152" VerticalAlignment="Center"
+                      SelectionChanged="PeriodChanged" AutomationProperties.Name="Период отчёта" />
+          </Grid>
+          <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
+            <Border Classes="card" Padding="16">
+              <StackPanel Spacing="5">
+                <TextBlock Text="Потрачено" Classes="muted"/>
+                <TextBlock Name="TotalSpent" FontSize="23" FontWeight="ExtraBold" Classes="accentText" TextWrapping="Wrap" />
+              </StackPanel>
+            </Border>
+            <Border Classes="card" Grid.Column="1" Padding="16">
+              <StackPanel Spacing="5">
+                <TextBlock Text="Пройдено" Classes="muted"/>
+                <TextBlock Name="Travelled" FontSize="23" FontWeight="ExtraBold" TextWrapping="Wrap" />
+              </StackPanel>
+            </Border>
+            <Border Classes="card" Grid.Column="2" Padding="16">
+              <StackPanel Spacing="5">
+                <TextBlock Text="Стоимость 1 км" Classes="muted"/>
+                <TextBlock Name="UnitCost" FontSize="23" FontWeight="ExtraBold" TextWrapping="Wrap" />
+              </StackPanel>
+            </Border>
+          </Grid>
+          <TextBlock Classes="muted" Name="ReportHint" TextWrapping="Wrap"/>
+          <Border Classes="card" Padding="18,16">
+            <StackPanel Spacing="10">
+              <TextBlock Text="По категориям" Classes="section"/>
+              <TextBlock Text="Выберите категорию, чтобы открыть её записи в журнале." Classes="muted"/>
+              <StackPanel Name="ExpenseRows" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
         <StackPanel Name="JournalPage" Spacing="15" IsVisible="False">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
             <StackPanel Spacing="4">
               <TextBlock Text="Журнал расходов" Classes="title" />
               <TextBlock Name="JournalSummary" Classes="muted" />
             </StackPanel>
-            <ComboBox Grid.Column="1" Name="CategoryBox" Width="135" VerticalAlignment="Center"
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+            <TextBox Name="SearchBox" Watermark="Поиск по описанию" TextChanged="SearchChanged" AutomationProperties.Name="Поиск по описанию" />
+            <ComboBox Grid.Column="1" Name="CategoryBox" Width="145" VerticalAlignment="Center"
                       SelectionChanged="FilterChanged" AutomationProperties.Name="Категория расходов" />
+            <ComboBox Grid.Column="2" Name="JournalPeriod" Width="152" VerticalAlignment="Center"
+                      SelectionChanged="PeriodChanged" AutomationProperties.Name="Период журнала" />
+            <Button Grid.Column="3" Classes="flat" Click="ResetFilters">Сбросить</Button>
           </Grid>
           <Border Classes="card" Padding="15">
             <StackPanel Name="JournalRows" />

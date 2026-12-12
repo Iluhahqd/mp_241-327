@@ -175,6 +175,12 @@ public sealed class JournalSession(Journal initial)
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
+    public void StartNew(Journal journal)
+    {
+        Path = null;
+        Change(journal);
+    }
+
     public void Open(Journal journal, string? path)
     {
         Current = _saved = journal;

@@ -118,6 +118,32 @@ public sealed class CoreTests
         Assert.Contains("0.52f to Color(0xFFA345DB)", GradientExport.Find("compose")!.Export(gradient));
     }
 
+    [Fact]
+    public void ContrastUsesRelativeLuminanceAndChoosesTheHigherRatio()
+    {
+        var white = new ColorSample(RgbColor.Parse("#FFFFFF"));
+        Assert.Equal(21, white.BlackContrast, 6);
+        Assert.True(white.PreferBlack);
+        var blue = new ColorSample(RgbColor.Parse("#0000FF"));
+        Assert.Equal(8.59, blue.WhiteContrast, 2);
+        Assert.False(blue.PreferBlack);
+    }
+
+    [Fact]
+    public void UndoGroupsSliderMovementAndANewBranchClearsRedo()
+    {
+        var session = new GradientSession(GradientPresets.Default);
+        session.Change(session.Current.WithAngle(12));
+        session.Change(session.Current.WithAngle(15), continueDrag: true);
+        session.Undo();
+        Assert.False(session.CanUndo);
+        Assert.False(session.IsDirty);
+        Assert.True(session.CanRedo);
+        session.Change(session.Current.Reverse());
+        Assert.False(session.CanRedo);
+        Assert.True(session.Current.Reverse().HasSameValues(GradientPresets.Default));
+    }
+
     private sealed class TemporaryFolder : IDisposable
     {
         public string Path { get; } = Directory.CreateTempSubdirectory("spektr-test-").FullName;

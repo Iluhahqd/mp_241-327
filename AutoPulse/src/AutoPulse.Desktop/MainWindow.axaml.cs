@@ -1,11 +1,9 @@
-using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Styling;
-using Avalonia.Threading;
 using AutoPulse.Core;
 
 namespace AutoPulse.Desktop;
@@ -32,7 +30,7 @@ public partial class MainWindow : Window
     private int _entryPage;
     private Page _page = Page.Forecast;
 
-    private enum Page { Forecast, Journal, Plans }
+    private enum Page { Forecast, Journal, Expenses, Plans }
 
     public MainWindow() : this(Preferences.Load(), preferences => preferences.SaveAsync())
     {
@@ -50,10 +48,13 @@ public partial class MainWindow : Window
         CategoryBox.ItemsSource = new[] { "Все расходы" }.Concat(
             Enum.GetValues<JournalCategory>().Select(Labels.Category)).ToArray();
         CategoryBox.SelectedIndex = 0;
+        JournalPeriod.ItemsSource = PeriodLabels;
+        ReportPeriod.ItemsSource = PeriodLabels;
+        JournalPeriod.SelectedIndex = ReportPeriod.SelectedIndex = 0;
 
         SetTheme();
         SwitchPage(Page.Forecast);
-        Status.Text = "Можно испытать прогноз на демоданных или создать свой журнал.";
+        Status.Text = "Для своего автомобиля нажмите «Новый». Открыть пример снова можно в левом меню.";
         AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Tunnel);
         Closing += OnClosing;
         _ready = true;
@@ -64,6 +65,8 @@ public partial class MainWindow : Window
         _page = page;
         ForecastPage.IsVisible = page == Page.Forecast;
         JournalPage.IsVisible = page == Page.Journal;
+        ExpensesPage.IsVisible = page == Page.Expenses;
+        ExpensesNav.Classes.Set("selected", ExpensesPage.IsVisible);
         PlansPage.IsVisible = page == Page.Plans;
         ForecastNav.Classes.Set("selected", ForecastPage.IsVisible);
         JournalNav.Classes.Set("selected", JournalPage.IsVisible);
@@ -92,6 +95,9 @@ public partial class MainWindow : Window
             case Page.Journal:
                 RenderJournal(journal);
                 break;
+            case Page.Expenses:
+                RenderExpenses(journal);
+                break;
             case Page.Plans:
                 RenderPlans(journal);
                 break;
@@ -100,6 +106,8 @@ public partial class MainWindow : Window
 
     private void ShowForecast(object? sender, RoutedEventArgs args) => SwitchPage(Page.Forecast);
     private void ShowJournal(object? sender, RoutedEventArgs args) => SwitchPage(Page.Journal);
+    private void ShowExpenses(object? sender, RoutedEventArgs args) => SwitchPage(Page.Expenses);
+    private void ResetFilters(object? sender, RoutedEventArgs args) => ClearFilters();
     private void ShowPlans(object? sender, RoutedEventArgs args) => SwitchPage(Page.Plans);
 
     private void SetTheme()
@@ -153,6 +161,16 @@ public partial class MainWindow : Window
     private async void SaveJournalAs(object? sender, RoutedEventArgs args) => await SaveAsync(saveAs: true);
     private async void ShowHelp(object? sender, RoutedEventArgs args) => await JournalDialogs.ShowHelpAsync(this);
 
+    private async void LoadDemo(object? sender, RoutedEventArgs args)
+    {
+        if (_fileOperation || !await ResolveUnsavedAsync())
+            return;
+
+        OpenSession(DemoJournal.Create(Today), null, demo: true);
+        SwitchPage(Page.Forecast);
+        Status.Text = "Открыт пример. Сравните три сценария поездок.";
+    }
+
     private async void RenameCar(object? sender, RoutedEventArgs args)
     {
         if (await JournalDialogs.EditCarAsync(this, _session.Current) is { } journal && journal.Car != _session.Current.Car)
@@ -167,7 +185,7 @@ public partial class MainWindow : Window
         if (await JournalDialogs.EditEntryAsync(this, _session.Current, Today, entry, complete) is { } journal)
         {
             if (entry is null)
-                _entryPage = 0;
+                ClearFilters();
             _session.Change(journal);
             Status.Text = complete is not null ? "Работа отмечена выполненной. Следующий срок рассчитан."
                 : entry is null ? "Запись добавлена в журнал." : "Запись обновлена.";
@@ -201,162 +219,27 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task NewAsync()
+    private async void ExplainForecast(object? sender, RoutedEventArgs args)
     {
-        if (_fileOperation)
-            return;
-
-        _fileOperation = true;
-        try
+        var forecast = _planner.Calculate(_session.Current, Today, _preferences.Days, _preferences.Pace);
+        var speed = forecast.ScenarioKmPerDay is { } rate ? Labels.Rate(rate) : "нужны показания за две даты";
+        var details = new List<string>();
+        foreach (var item in forecast.Items.Where(item => item.IsWithin(forecast.Through)))
         {
-            if (await JournalDialogs.EditCarAsync(this, null) is { } journal && await ResolveUnsavedAsync())
-            {
-                OpenSession(journal, null);
-                Status.Text = "Новый журнал создан. Добавьте записи о пробеге и работы в регламент.";
-            }
+            var plan = item.Plan;
+            var limit = item.Reason == DueReason.Odometer && plan.IntervalKm is { } km
+                ? $"порог {Labels.Distance(plan.LastOdometer + km)}"
+                : Labels.Period(plan);
+            details.Add($"{plan.Title} · {limit} · {Labels.Money(plan.Budget)}");
         }
-        finally
-        {
-            _fileOperation = false;
-        }
-    }
-
-    private async Task OpenAsync()
-    {
-        if (_fileOperation)
-            return;
-
-        _fileOperation = true;
-        try
-        {
-            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-            {
-                Title = "Открыть автожурнал",
-                FileTypeFilter = [JournalFileType]
-            });
-            if (files.Count == 0)
-                return;
-            if (files[0].TryGetLocalPath() is not { } path)
-            {
-                Status.Text = "Выберите локальный файл журнала.";
-                return;
-            }
-
-            var journal = await JournalFile.ReadAsync(path);
-            if (!await ResolveUnsavedAsync())
-                return;
-            if (string.Equals(path, _session.Path, OperatingSystem.IsWindows() ?
-                    StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
-                journal = await JournalFile.ReadAsync(path);
-
-            OpenSession(journal, path);
-            Status.Text = $"Открыт файл «{Path.GetFileName(path)}».";
-        }
-        catch (Exception error) when (IsFileProblem(error))
-        {
-            await JournalDialogs.ShowMessageAsync(this, "Не удалось открыть журнал", error.Message);
-        }
-        finally
-        {
-            _fileOperation = false;
-        }
-    }
-
-    private void OpenSession(Journal journal, string? path)
-    {
-        _entryPage = 0;
-        _isDemo = false;
-        _session.Open(journal, path);
-    }
-
-    private async Task SaveAsync(bool saveAs)
-    {
-        if (_fileOperation)
-            return;
-
-        _fileOperation = true;
-        try
-        {
-            await WriteAsync(saveAs);
-        }
-        finally
-        {
-            _fileOperation = false;
-        }
-    }
-
-    private async Task<bool> WriteAsync(bool saveAs)
-    {
-        try
-        {
-            var path = saveAs ? null : _session.Path;
-            if (path is null)
-            {
-                var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
-                {
-                    Title = "Сохранить автожурнал",
-                    SuggestedFileName = _session.Path is { } current ? Path.GetFileName(current) : "journal.autopulse.json",
-                    DefaultExtension = "json",
-                    FileTypeChoices = [JournalFileType],
-                    ShowOverwritePrompt = true
-                });
-                if (file is null)
-                    return false;
-                if (file.TryGetLocalPath() is not { } localPath)
-                {
-                    Status.Text = "Выберите локальную папку для сохранения.";
-                    return false;
-                }
-                path = localPath;
-            }
-
-            var snapshot = _session.Current;
-            await JournalFile.WriteAsync(path, snapshot);
-            _isDemo = false;
-            _session.MarkSaved(snapshot, path);
-            Status.Text = $"Сохранено в «{Path.GetFileName(path)}».";
-            return true;
-        }
-        catch (Exception error) when (IsFileProblem(error))
-        {
-            await JournalDialogs.ShowMessageAsync(this, "Не удалось сохранить журнал", error.Message);
-            return false;
-        }
-    }
-
-    private async Task<bool> ResolveUnsavedAsync()
-    {
-        if (!_session.IsDirty)
-            return true;
-
-        var decision = await JournalDialogs.AskSaveAsync(this);
-        return decision == SaveDecision.Discard || decision == SaveDecision.Save && await WriteAsync(saveAs: false);
-    }
-
-    private async void OnClosing(object? sender, WindowClosingEventArgs args)
-    {
-        if (_allowClose)
-            return;
-
-        args.Cancel = _fileOperation || _confirmingClose || _session.IsDirty || _settingsGate.CurrentCount == 0;
-        if (!args.Cancel || _fileOperation || _confirmingClose)
-            return;
-
-        _confirmingClose = true;
-        try
-        {
-            if (!await ResolveUnsavedAsync())
-                return;
-
-            await _settingsGate.WaitAsync();
-            _settingsGate.Release();
-            _allowClose = true;
-            Dispatcher.UIThread.Post(Close);
-        }
-        finally
-        {
-            _confirmingClose = false;
-        }
+        var explanation = $"Темп поездок по выбранному сценарию — {speed}.\n\n" +
+            "Учитываем прирост пробега за последние 90 дней от последней отметки. " +
+            "При выборе «Езжу реже» уменьшаем будущий темп на 40%, «Езжу чаще» увеличивает его на 40%.\n\n" +
+            "Срок работы наступает при достижении заданного пробега или даты, что случится раньше. " +
+            "В сумму входит одно ближайшее выполнение каждой работы, включая просроченные.\n\n" +
+            $"До {Labels.Date(forecast.Through)} в резерве {Labels.Money(forecast.Reserve)}\n" +
+            string.Join("\n", details);
+        await JournalDialogs.ShowMessageAsync(this, "Как рассчитан прогноз", explanation);
     }
 
     private async void OnShortcut(object? sender, KeyEventArgs args)
@@ -378,7 +261,4 @@ public partial class MainWindow : Window
             await execute();
         }
     }
-
-    private static bool IsFileProblem(Exception error) =>
-        error is IOException or UnauthorizedAccessException or JsonException or ArgumentException or NotSupportedException;
 }

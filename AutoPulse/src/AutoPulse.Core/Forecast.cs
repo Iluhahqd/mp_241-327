@@ -35,6 +35,7 @@ public sealed class MaintenanceForecast : IMaintenanceForecast
             _ => throw new ArgumentOutOfRangeException(nameof(pace))
         };
 
+        // Для каждого дня берём наибольший пробег. Journal уже отсортировал записи.
         var readings = journal.Entries.Where(entry => entry.Date <= asOf)
             .GroupBy(entry => entry.Date).Select(day => day.Last()).ToArray();
         var latest = readings.LastOrDefault();
@@ -58,9 +59,7 @@ public sealed class MaintenanceForecast : IMaintenanceForecast
         decimal? baseline, decimal? scenario)
     {
         var calendar = plan.IntervalDays is { } intervalDays ? AddDays(plan.LastDate, intervalDays) : null;
-        var mileage = plan.IntervalKm is { } intervalKm && latest is not null
-            ? MileageDueDate(plan.LastOdometer + intervalKm, latest, asOf, baseline, scenario)
-            : null;
+        var mileage = MileageDueDate(plan, latest, asOf, baseline, scenario);
 
         return (calendar, mileage) switch
         {
@@ -75,18 +74,27 @@ public sealed class MaintenanceForecast : IMaintenanceForecast
         };
     }
 
-    private static DateOnly? MileageDueDate(int target, JournalEntry latest, DateOnly asOf,
+    private static DateOnly? MileageDueDate(MaintenancePlan plan, JournalEntry? latest, DateOnly asOf,
         decimal? baseline, decimal? scenario)
     {
-        var remaining = target - latest.Odometer;
+        if (plan.IntervalKm is not { } interval || latest is null)
+            return null;
+
+        // В регламенте может быть более свежая отметка, чем в журнале расходов.
+        var useService = plan.LastDate > latest.Date ||
+            plan.LastDate == latest.Date && plan.LastOdometer > latest.Odometer;
+        var lastDate = useService ? plan.LastDate : latest.Date;
+        var lastKm = useService ? plan.LastOdometer : latest.Odometer;
+        var remaining = plan.LastOdometer + interval - lastKm;
         if (remaining <= 0)
-            return latest.Date;
+            return lastDate;
         if (baseline is not > 0 || scenario is not > 0)
             return null;
 
-        var remainingToday = remaining - baseline.Value * (asOf.DayNumber - latest.Date.DayNumber);
+        // Сценарий влияет только на будущие поездки. Прошедшие дни считаем по обычному темпу.
+        var remainingToday = remaining - baseline.Value * (asOf.DayNumber - lastDate.DayNumber);
         return remainingToday <= 0
-            ? AddDays(latest.Date, decimal.Ceiling(remaining / baseline.Value))
+            ? AddDays(lastDate, decimal.Ceiling(remaining / baseline.Value))
             : AddDays(asOf, decimal.Ceiling(remainingToday / scenario.Value));
     }
 

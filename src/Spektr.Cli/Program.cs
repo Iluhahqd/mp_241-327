@@ -17,7 +17,7 @@ catch (UsageException error)
     return 2;
 }
 catch (Exception error) when (error is IOException or UnauthorizedAccessException or FormatException
-    or ArgumentException or JsonException)
+    or ArgumentException or JsonException or InvalidDataException)
 {
     Console.Error.WriteLine($"Ошибка: {error.Message}");
     return 1;
@@ -34,6 +34,7 @@ static async Task RunAsync(string[] arguments)
             spektr new ФАЙЛ [--preset ID] [--angle 0..360]
             spektr new ФАЙЛ [--angle 0..360] --stop "#RRGGBB@ПОЗИЦИЯ" --stop "#RRGGBB@ПОЗИЦИЯ" ...
             spektr show ФАЙЛ
+            spektr sample ФАЙЛ --at ПРОЦЕНТ
             spektr export ФАЙЛ --format css|swiftui|compose [--output ФАЙЛ]
 
             Позиция точки задаётся целым числом от 0 до 100. Допустимо от 2 до 6 точек.
@@ -63,6 +64,15 @@ static async Task RunAsync(string[] arguments)
             Console.WriteLine($"Угол: {gradient.Angle}°");
             foreach (var stop in gradient.Stops)
                 Console.WriteLine($"{stop.Color.Hex}  {stop.Position}%");
+            break;
+        case "sample":
+            var options = ReadOptions(arguments[2..], "--at");
+            var at = options.GetValueOrDefault("--at")?[0] ?? throw new UsageException("Укажите --at от 0 до 100.");
+            var position = ReadInteger(at, 100, "позиция");
+            var source = await GradientFile.LoadAsync(path);
+            var sample = new ColorSample(source.ColorAt(position));
+            Console.WriteLine($"{position}%  {sample.Color.Hex}  RGB({sample.Color.Red}, {sample.Color.Green}, {sample.Color.Blue})");
+            Console.WriteLine($"Контраст с чёрным: {sample.BlackContrast:F2}:1, с белым: {sample.WhiteContrast:F2}:1");
             break;
         case "export":
             await ExportAsync(path, ReadOptions(arguments[2..], "--format", "--output"));

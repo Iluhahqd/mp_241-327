@@ -60,6 +60,11 @@
       <Setter Property="FontWeight" Value="SemiBold" />
       <Setter Property="Padding" Value="12,7" />
     </Style>
+    <Style Selector="Button.secondary">
+      <Setter Property="Background" Value="{DynamicResource SpektrSoft}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SpektrSoft}" />
+      <Setter Property="Foreground" Value="{DynamicResource SpektrAccentText}" />
+    </Style>
     <Style Selector="Button.primary">
       <Setter Property="Background" Value="#6338D5" />
       <Setter Property="BorderBrush" Value="#6338D5" />

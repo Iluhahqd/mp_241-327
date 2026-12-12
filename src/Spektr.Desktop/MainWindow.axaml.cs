@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.Json;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -8,7 +7,6 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
-using Avalonia.Threading;
 using Spektr.Core;
 
 namespace Spektr.Desktop;
@@ -26,6 +24,8 @@ public partial class MainWindow : Window
     private Preferences _preferences = Preferences.Load();
     private bool _ready;
     private bool _synchronizingAngle;
+    private bool _draggingAngle;
+    private bool _dragChanged;
     private bool _fileOperation;
     private bool _allowClose;
     private bool _confirmingClose;
@@ -38,17 +38,31 @@ public partial class MainWindow : Window
         ApplyPreferences();
 
         _session.Changed += (_, _) => RefreshPreview();
+        var russian = CultureInfo.GetCultureInfo("ru-RU");
+        var date = DateTime.Today.ToString("dddd, d MMMM", russian);
+        SampleDate.Text = char.ToUpper(date[0], russian) + date[1..];
+        Probe.ValueChanged += (_, _) => UpdateSample();
+        AngleSlider.AddHandler(PointerPressedEvent, (_, _) =>
+        {
+            _draggingAngle = true;
+            _dragChanged = false;
+        }, RoutingStrategies.Tunnel);
+        AngleSlider.AddHandler(PointerReleasedEvent, (_, _) => _draggingAngle = false, RoutingStrategies.Tunnel);
+        AngleSlider.AddHandler(KeyDownEvent, (_, _) => _draggingAngle = false, RoutingStrategies.Tunnel);
         AngleSlider.ValueChanged += (_, args) =>
         {
-            if (!_synchronizingAngle)
-                _session.Change(_session.Current.WithAngle((int)args.NewValue));
+            if (_synchronizingAngle)
+                return;
+
+            _session.Change(_session.Current.WithAngle((int)args.NewValue), _draggingAngle && _dragChanged);
+            _dragChanged = true;
         };
         OnCommit(AngleInput, CommitAngle);
 
         CreatePalettes();
         RefreshPreview();
         RebuildRows();
-        Status.Text = "Готово к редактированию";
+        Status.Text = "Выберите палитру или нажмите на цвет в настройках.";
 
         AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Tunnel);
         Closing += ClosingRequested;
@@ -58,7 +72,10 @@ public partial class MainWindow : Window
     private void RefreshPreview()
     {
         var gradient = _session.Current;
-        PhoneGradient.Gradient = CanvasGradient.Gradient = RampGradient.Gradient = gradient;
+        UndoButton.IsEnabled = _session.CanUndo;
+        RedoButton.IsEnabled = _session.CanRedo;
+        UpdateSample();
+        PhoneGradient.Gradient = CanvasGradient.Gradient = RampGradient.Gradient = ProbeStrip.Gradient = gradient;
 
         _synchronizingAngle = true;
         AngleSlider.Value = gradient.Angle;
@@ -72,6 +89,55 @@ public partial class MainWindow : Window
         FileLabel.Text = _session.IsDirty ? $"{name} • изменён" : name;
         Title = _session.IsDirty ? "Спектр — студия градиентов *" : "Спектр — студия градиентов";
     }
+
+    private void UpdateSample()
+    {
+        var position = (int)Probe.Value;
+        var sample = new ColorSample(_session.Current.ColorAt(position));
+        SamplePosition.Text = $"{position}%";
+        SampleSwatch.Background = new SolidColorBrush(ToAvaloniaColor(sample.Color));
+        SampleLetters.Foreground = sample.PreferBlack ? Brushes.Black : Brushes.White;
+        CopySample.Content = $"{sample.Color.Hex}  ·  Копировать";
+        var textColor = sample.PreferBlack ? "Чёрный" : "Белый";
+        SampleContrast.Text = $"{textColor} текст · {sample.BestContrast:F2}:1";
+        ToolTip.SetTip(SampleSwatch, $"RGB ({sample.Color.Red}, {sample.Color.Green}, {sample.Color.Blue})");
+    }
+
+    private async void CopySampleClicked(object? sender, RoutedEventArgs args)
+    {
+        var hex = _session.Current.ColorAt((int)Probe.Value).Hex;
+        try
+        {
+            if (Clipboard is null)
+                throw new InvalidOperationException();
+            await Clipboard.SetTextAsync(hex);
+            Status.Text = $"Скопирован цвет {hex}";
+        }
+        catch (Exception error) when (error is IOException or InvalidOperationException or NotSupportedException)
+        {
+            Status.Text = $"Буфер обмена недоступен. Цвет {hex}";
+        }
+    }
+
+    private void UndoClicked(object? sender, RoutedEventArgs args) => RestoreEdit(undo: true);
+    private void RedoClicked(object? sender, RoutedEventArgs args) => RestoreEdit(undo: false);
+
+    private void RestoreEdit(bool undo)
+    {
+        CommitFocusedInput();
+        if (undo ? !_session.CanUndo : !_session.CanRedo)
+            return;
+
+        if (undo)
+            _session.Undo();
+        else
+            _session.Redo();
+        RebuildRows();
+        Status.Text = undo ? "Изменение отменено" : "Изменение возвращено";
+    }
+
+    private void ReverseClicked(object? sender, RoutedEventArgs args) =>
+        SetGradient(_session.Current.Reverse(), "Порядок цветов изменён");
 
     private void CommitAngle()
     {
@@ -114,167 +180,6 @@ public partial class MainWindow : Window
         if (status is not null)
             Status.Text = status;
     }
-
-    private void RebuildRows()
-    {
-        StopRows.Children.Clear();
-        var stops = _session.Current.Stops;
-
-        for (var index = 0; index < stops.Count; index++)
-            StopRows.Children.Add(CreateStopRow(stops[index], index, stops.Count));
-
-        AddStopButton.IsEnabled = stops.Count < Gradient.MaxStops;
-    }
-
-    private Grid CreateStopRow(ColorStop stop, int index, int count)
-    {
-        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("53,*,52,13,30"), ColumnSpacing = 6 };
-        var point = stop;
-        var synchronizingPicker = false;
-
-        var swatch = new Border
-        {
-            CornerRadius = new CornerRadius(5),
-            Background = new SolidColorBrush(ToAvaloniaColor(point.Color)),
-            Width = 20,
-            Height = 18
-        };
-        var picker = new ColorPicker
-        {
-            Color = ToAvaloniaColor(point.Color),
-            IsAlphaEnabled = false,
-            Content = swatch,
-            HorizontalContentAlignment = HorizontalAlignment.Center,
-            Padding = new Thickness(3),
-            MinWidth = 0,
-            Width = 53,
-            Height = 31
-        };
-
-        var hex = new TextBox
-        {
-            Text = point.Color.Hex, MaxLength = 7, FontFamily = FontFamily.Parse("monospace"), MinHeight = 31,
-            Padding = new Thickness(7, 3)
-        };
-        var position = new TextBox
-        {
-            Text = point.Position.ToString(CultureInfo.InvariantCulture), MaxLength = 3, TextAlignment = TextAlignment.Center,
-            MinHeight = 31, Padding = new Thickness(4, 3)
-        };
-        var unit = new TextBlock { Text = "%", VerticalAlignment = VerticalAlignment.Center, Classes = { "muted" } };
-        var remove = new Button
-        {
-            Content = "×", IsEnabled = count > Gradient.MinStops, Height = 29, FontSize = 17,
-            Padding = new Thickness(5, 1), HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Center, Classes = { "flat" }
-        };
-
-        AutomationProperties.SetName(picker, $"Выбрать цвет точки {index + 1}");
-        AutomationProperties.SetName(hex, $"HEX точки {index + 1}");
-        AutomationProperties.SetName(position, $"Позиция точки {index + 1} в процентах");
-        AutomationProperties.SetName(remove, $"Удалить точку {index + 1}");
-        ToolTip.SetTip(remove, "Удалить точку");
-
-        var controls = new Control[] { picker, hex, position, unit, remove };
-        for (var column = 0; column < controls.Length; column++)
-        {
-            Grid.SetColumn(controls[column], column);
-            row.Children.Add(controls[column]);
-        }
-
-        void UpdatePoint(ColorStop edited)
-        {
-            if (point == edited)
-                return;
-
-            var current = _session.Current;
-            var previousIndex = FindStop(point);
-            if (previousIndex < 0)
-                return;
-
-            var updated = current.WithStop(previousIndex, edited);
-            if (current.HasSameValues(updated))
-                return;
-
-            point = edited;
-            _session.Change(updated);
-
-            swatch.Background = new SolidColorBrush(ToAvaloniaColor(point.Color));
-            synchronizingPicker = true;
-            picker.Color = ToAvaloniaColor(point.Color);
-            synchronizingPicker = false;
-
-            if (FindStop(point) != previousIndex)
-                Dispatcher.UIThread.Post(RebuildRows);
-        }
-
-        OnCommit(hex, () =>
-        {
-            if (RgbColor.TryParse(hex.Text, out var color))
-                UpdatePoint(point with { Color = color });
-            else
-                Status.Text = "Введите цвет в формате #RRGGBB.";
-
-            hex.Text = point.Color.Hex;
-        });
-
-        OnCommit(position, () =>
-        {
-            if (TryNumber(position.Text, 100, out var value))
-                UpdatePoint(point with { Position = value });
-            else
-                Status.Text = "Введите позицию от 0 до 100%.";
-
-            position.Text = point.Position.ToString(CultureInfo.InvariantCulture);
-        });
-
-        picker.ColorChanged += (_, args) =>
-        {
-            if (synchronizingPicker)
-                return;
-
-            UpdatePoint(point with { Color = new RgbColor(args.NewColor.R, args.NewColor.G, args.NewColor.B) });
-            hex.Text = point.Color.Hex;
-        };
-
-        remove.Click += (_, _) =>
-        {
-            var removeIndex = FindStop(point);
-            if (removeIndex >= 0 && _session.Current.Stops.Count > Gradient.MinStops)
-                SetGradient(_session.Current.RemoveStop(removeIndex));
-        };
-
-        return row;
-    }
-
-    private int FindStop(ColorStop point)
-    {
-        var stops = _session.Current.Stops;
-        for (var index = 0; index < stops.Count; index++)
-        {
-            if (ReferenceEquals(stops[index], point))
-                return index;
-        }
-        return -1;
-    }
-
-    private static void OnCommit(TextBox input, Action commit)
-    {
-        input.LostFocus += (_, _) => commit();
-        input.KeyDown += (_, args) =>
-        {
-            if (args.Key != Key.Enter)
-                return;
-
-            commit();
-            args.Handled = true;
-        };
-    }
-
-    private static bool TryNumber(string? text, int max, out int value) =>
-        int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out value) && value <= max;
-
-    private static Color ToAvaloniaColor(RgbColor color) => Color.FromRgb(color.Red, color.Green, color.Blue);
 
     private void ResetClicked(object? sender, RoutedEventArgs args) =>
         SetGradient(GradientPresets.Default, "Восстановлен начальный градиент");
@@ -337,163 +242,6 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void OpenClicked(object? sender, RoutedEventArgs args) => await OpenAsync();
-    private async void SaveClicked(object? sender, RoutedEventArgs args) => await SaveAsync();
-    private async void SaveAsClicked(object? sender, RoutedEventArgs args) => await SaveAsync(saveAs: true);
-    private async void ExportClicked(object? sender, RoutedEventArgs args) => await ShowExportAsync();
-    private async void HelpClicked(object? sender, RoutedEventArgs args) => await Dialogs.ShowHelpAsync(this);
-
-    private async Task OpenAsync()
-    {
-        if (_fileOperation)
-            return;
-
-        CommitFocusedInput();
-        _fileOperation = true;
-        try
-        {
-            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-            {
-                Title = "Открыть градиент",
-                FileTypeFilter = [GradientFileType]
-            });
-            if (files.Count == 0)
-                return;
-
-            var path = files[0].TryGetLocalPath();
-            if (path is null)
-            {
-                Status.Text = "Выберите локальный файл.";
-                return;
-            }
-
-            if (!await ResolveUnsavedAsync())
-                return;
-
-            var gradient = await GradientFile.LoadAsync(path);
-            _session.Open(gradient, path);
-            RebuildRows();
-            Status.Text = $"Открыт файл «{Path.GetFileName(path)}»";
-        }
-        catch (Exception error) when (IsFileProblem(error))
-        {
-            Status.Text = "Файл градиента не открыт.";
-            await Dialogs.ShowMessageAsync(this, "Не удалось открыть градиент", error.Message);
-        }
-        finally
-        {
-            _fileOperation = false;
-        }
-    }
-
-    private async Task SaveAsync(bool saveAs = false)
-    {
-        if (_fileOperation)
-            return;
-
-        CommitFocusedInput();
-        _fileOperation = true;
-        try
-        {
-            await WriteGradientAsync(saveAs);
-        }
-        finally
-        {
-            _fileOperation = false;
-        }
-    }
-
-    private async Task<bool> WriteGradientAsync(bool saveAs)
-    {
-        try
-        {
-            var path = saveAs ? null : _session.FilePath;
-            if (path is null)
-            {
-                var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
-                {
-                    Title = "Сохранить градиент",
-                    SuggestedFileName = _session.FilePath is { } existing ? Path.GetFileName(existing) : "gradient.spektr.json",
-                    DefaultExtension = "json",
-                    FileTypeChoices = [GradientFileType],
-                    ShowOverwritePrompt = true
-                });
-                if (file is null)
-                    return false;
-
-                path = file.TryGetLocalPath();
-                if (path is null)
-                {
-                    Status.Text = "Для сохранения выберите локальную папку.";
-                    return false;
-                }
-            }
-
-            var snapshot = _session.Current;
-            await GradientFile.SaveAsync(path, snapshot);
-            _session.MarkSaved(snapshot, path);
-            Status.Text = $"Сохранено в «{Path.GetFileName(path)}»";
-            return true;
-        }
-        catch (Exception error) when (IsFileProblem(error))
-        {
-            Status.Text = "Состояние не сохранено.";
-            await Dialogs.ShowMessageAsync(this, "Не удалось сохранить градиент", error.Message);
-            return false;
-        }
-    }
-
-    private void CommitFocusedInput()
-    {
-        if (FocusManager?.GetFocusedElement() is TextBox)
-            FocusManager.ClearFocus();
-    }
-
-    private async Task<bool> ResolveUnsavedAsync()
-    {
-        if (!_session.IsDirty)
-            return true;
-
-        var decision = await Dialogs.AskSaveAsync(this);
-        return decision == SaveDecision.Discard || decision == SaveDecision.Save && await WriteGradientAsync(saveAs: false);
-    }
-
-    private async void ClosingRequested(object? sender, WindowClosingEventArgs args)
-    {
-        if (_allowClose)
-            return;
-
-        CommitFocusedInput();
-        args.Cancel = _fileOperation || _confirmingClose || _session.IsDirty || _settingsGate.CurrentCount == 0;
-        if (!args.Cancel || _fileOperation || _confirmingClose)
-            return;
-
-        _confirmingClose = true;
-        try
-        {
-            if (!await ResolveUnsavedAsync())
-                return;
-
-            await _settingsGate.WaitAsync();
-            _settingsGate.Release();
-            _allowClose = true;
-            Dispatcher.UIThread.Post(Close);
-        }
-        finally
-        {
-            _confirmingClose = false;
-        }
-    }
-
-    private async Task ShowExportAsync()
-    {
-        if (_fileOperation)
-            return;
-
-        CommitFocusedInput();
-        await Dialogs.ShowExportAsync(this, _session.Current);
-    }
-
     private async void OnShortcut(object? sender, KeyEventArgs args)
     {
         if (args.Key == Key.F1 && args.KeyModifiers == KeyModifiers.None)
@@ -513,6 +261,13 @@ public partial class MainWindow : Window
         {
             switch (args.Key)
             {
+                case Key.Z:
+                case Key.Y:
+                    if (FocusManager?.GetFocusedElement() is TextBox)
+                        return;
+                    args.Handled = true;
+                    RestoreEdit(args.Key == Key.Z);
+                    break;
                 case Key.O:
                     args.Handled = true;
                     await OpenAsync();
@@ -528,7 +283,4 @@ public partial class MainWindow : Window
             }
         }
     }
-
-    internal static bool IsFileProblem(Exception error) =>
-        error is IOException or UnauthorizedAccessException or FormatException or JsonException or ArgumentException;
 }

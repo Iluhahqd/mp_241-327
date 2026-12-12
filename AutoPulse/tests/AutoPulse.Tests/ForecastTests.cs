@@ -133,6 +133,16 @@ public sealed class ForecastTests
         Assert.Single(journal.Entries);
     }
 
+    [Fact]
+    public void ARecentServiceReadingOverridesAnOlderOdometerEstimate()
+    {
+        var plan = new MaintenancePlan(Guid.NewGuid(), "Осмотр", Today, 550, null, 250, 1500m);
+        var journal = new Journal("Авто", [Reading(-20, 100), Reading(-10, 500)], [plan]);
+
+        var forecast = _forecast.Calculate(journal, Today, 30, DrivingPace.Typical);
+        Assert.Equal(Today.AddDays(7), Assert.Single(forecast.Items).Date);
+    }
+
     private static JournalEntry Reading(int days, int odometer) =>
         new(Guid.NewGuid(), Today.AddDays(days), odometer, JournalCategory.Other, "Показание", 0);
 }

@@ -26,8 +26,10 @@ internal static class JournalDialogs
         JournalEntry? original = null, MaintenancePlan? complete = null)
     {
         var title = Field("Описание", original?.Title ?? complete?.Title ?? "", "Например, заправка АИ-95");
-        var date = Field("Дата", FormatDate(original?.Date ?? today), "ГГГГ-ММ-ДД");
+        var date = Field("Дата", FormatDate(original?.Date ?? today), "ДД.ММ.ГГГГ");
         var lastReading = journal.Entries.LastOrDefault()?.Odometer;
+        if (complete is not null)
+            lastReading = Math.Max(lastReading ?? 0, complete.LastOdometer);
         var odo = Field("Пробег", Number(original?.Odometer ?? lastReading), "Километры");
         var money = Field("Сумма", (original?.Amount ?? complete?.Budget ?? 0).ToString(Invariant), "Рубли");
         var category = new ComboBox
@@ -41,7 +43,7 @@ internal static class JournalDialogs
 
         var heading = complete is not null ? "Завершить работу" : original is null ? "Новая запись" : "Изменить запись";
         return ShowFormAsync(owner, heading,
-            [("Описание", title), ("Категория", category), ("Дата", date), ("Пробег, км", odo), ("Сумма, ₽", money)],
+            [("Описание", title), ("Категория", category), ("Дата, ДД.ММ.ГГГГ", date), ("Пробег, км", odo), ("Сумма, ₽", money)],
             () =>
             {
                 var entry = new JournalEntry(original?.Id ?? Guid.NewGuid(), ReadDate(date, today),
@@ -53,7 +55,7 @@ internal static class JournalDialogs
     public static Task<Journal?> EditPlanAsync(Window owner, Journal journal, DateOnly today, MaintenancePlan? original = null)
     {
         var title = Field("Работа", original?.Title ?? "", "Например, замена масла");
-        var date = Field("Дата последнего выполнения", FormatDate(original?.LastDate ?? today), "ГГГГ-ММ-ДД");
+        var date = Field("Дата последнего выполнения", FormatDate(original?.LastDate ?? today), "ДД.ММ.ГГГГ");
         var odo = Field("Пробег последнего выполнения",
             Number(original?.LastOdometer ?? journal.Entries.LastOrDefault()?.Odometer), "Километры");
         var days = Field("Интервал в днях", Number(original?.IntervalDays), "Необязательно");
@@ -105,10 +107,11 @@ internal static class JournalDialogs
     public static Task ShowMessageAsync(Window owner, string title, string text)
     {
         var window = Create(title, 545);
+        var content = new ScrollViewer { MaxHeight = 350, Content = Paragraph(text) };
         window.Content = new StackPanel
         {
             Spacing = 14,
-            Children = { Heading(title), Paragraph(text), Buttons(Action("Закрыть", () => window.Close(), primary: true)) }
+            Children = { Heading(title), content, Buttons(Action("Закрыть", () => window.Close(), primary: true)) }
         };
         return window.ShowDialog(owner);
     }
@@ -123,16 +126,18 @@ internal static class JournalDialogs
             AcceptsReturn = true, IsReadOnly = true, TextWrapping = TextWrapping.Wrap,
             Text = """
                 autopulse demo demo.autopulse.json
-                autopulse show demo.autopulse.json
+                autopulse report demo.autopulse.json --days 30
                 autopulse forecast demo.autopulse.json --days 90 --pace calm
                 autopulse --help
                 """
         };
-        window.Content = new StackPanel
+        var guide = new StackPanel
         {
             Spacing = 10,
             Children =
             {
+                Heading("Начало работы"),
+                Paragraph("Выберите «Новый» и назовите автомобиль. Через «+ Запись» внесите расходы с пробегом. Для отдельного показания одометра укажите сумму 0 ₽. В разделе «Расходы» нажмите на категорию, чтобы увидеть её записи."),
                 Heading("Как читать прогноз"),
                 Paragraph("Темп по журналу — разница пробега между первой и последней датами в пределах 90 дней от последней записи. Сценарии меняют будущий темп на −40% или +40%. Дату с пометкой «по пробегу» считайте оценкой."),
                 Paragraph("В резерв входит ближайшее выполнение каждой работы, срок которой попадает в выбранный горизонт, включая работы с прошедшим сроком. Чтобы перенести следующую дату, отметьте работу выполненной в регламенте."),
@@ -144,6 +149,7 @@ internal static class JournalDialogs
                 Buttons(Action("Закрыть", () => window.Close(), primary: true))
             }
         };
+        window.Content = new ScrollViewer { Content = guide, MaxHeight = 510 };
         return window.ShowDialog(owner);
     }
 
@@ -161,6 +167,8 @@ internal static class JournalDialogs
             panel.Children.Add(grid);
         }
 
+        if (fields.Any(item => item.Label == "Интервал, дней"))
+            panel.Children.Add(Paragraph("Заполните хотя бы один интервал. Если заданы оба, учитывается ближайший срок."));
         var error = Paragraph("");
         error.Classes.Add("overdue");
         error.IsVisible = false;
@@ -218,6 +226,7 @@ internal static class JournalDialogs
     private static TextBox Field(string name, string text, string placeholder)
     {
         var field = new TextBox { Text = text, Watermark = placeholder };
+        field.GotFocus += (_, _) => field.SelectAll();
         AutomationProperties.SetName(field, name);
         return field;
     }
@@ -225,13 +234,13 @@ internal static class JournalDialogs
     private static TextBlock Heading(string text) => new() { Text = text, Classes = { "section" } };
     private static TextBlock Paragraph(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap };
     private static string Value(TextBox field) => field.Text?.Trim() ?? "";
-    private static string FormatDate(DateOnly date) => date.ToString("yyyy-MM-dd", Invariant);
+    private static string FormatDate(DateOnly date) => date.ToString("dd.MM.yyyy", Invariant);
     private static string Number(int? number) => number?.ToString(Invariant) ?? "";
 
     private static DateOnly ReadDate(TextBox field, DateOnly today) =>
-        DateOnly.TryParseExact(Value(field), "yyyy-MM-dd", Invariant, DateTimeStyles.None, out var date)
+        DateOnly.TryParseExact(Value(field), ["dd.MM.yyyy", "d.M.yyyy", "yyyy-MM-dd"], Invariant, DateTimeStyles.None, out var date)
         && date >= Journal.FirstDate && date <= today
-            ? date : throw new ArgumentException("Укажите дату ГГГГ-ММ-ДД, начиная с 1900 года. Дата не может быть в будущем.");
+            ? date : throw new ArgumentException("Укажите дату ДД.ММ.ГГГГ, начиная с 1900 года. Дата не может быть в будущем.");
 
     private static int ReadInteger(TextBox field, string name) =>
         int.TryParse(Value(field), NumberStyles.None, Invariant, out var number)

@@ -16,7 +16,7 @@ catch (UsageException error)
     Console.Error.WriteLine("Справка: autopulse --help");
     return 2;
 }
-catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or JsonException)
+catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or JsonException or InvalidDataException)
 {
     Console.Error.WriteLine($"Ошибка: {error.Message}");
     return 1;
@@ -32,6 +32,7 @@ static async Task ExecuteAsync(string[] args)
             autopulse demo ФАЙЛ [--date YYYY-MM-DD]
             autopulse new ФАЙЛ --car "Марка Модель"
             autopulse show ФАЙЛ
+            autopulse report ФАЙЛ [--date YYYY-MM-DD] [--days ДНИ]
             autopulse add ФАЙЛ --date YYYY-MM-DD --odo КМ --category КАТЕГОРИЯ --title "Описание" --amount РУБ
             autopulse plan ФАЙЛ --title "Работа" --date YYYY-MM-DD --odo КМ --budget РУБ [--days ДНИ] [--km КМ]
             autopulse forecast ФАЙЛ [--date YYYY-MM-DD] [--days ДНИ] [--pace calm|typical|busy]
@@ -101,6 +102,22 @@ static async Task ExecuteAsync(string[] args)
                 OptionalNumber(options, "days"), OptionalNumber(options, "km"), Amount(Required(options, "budget")));
             await JournalFile.WriteAsync(path, journal.Put(plan));
             Console.WriteLine($"Добавлена работа «{plan.Title}».");
+            break;
+        }
+        case "report":
+        {
+            var options = Parse(args[2..], "date", "days");
+            var date = options.TryGetValue("date", out var value) ? Date(value) : today;
+            var journal = await JournalFile.ReadAsync(path);
+            var report = new ExpenseReport(journal, date, OptionalNumber(options, "days"));
+            Console.WriteLine($"{journal.Car} · Расходы по {date:yyyy-MM-dd}");
+            Console.WriteLine($"Всего: {Labels.Money(report.Total)}");
+            if (report.CostPerKm is { } rate && report.Distance is { } distance)
+                Console.WriteLine($"{Labels.Distance(distance)} · {Labels.Money(rate)} за км");
+            else
+                Console.WriteLine("Для расчёта цены километра нужны две записи с разным пробегом.");
+            foreach (var category in report.Categories)
+                Console.WriteLine($"{Labels.Category(category.Category)} · {category.Count} зап. · {Labels.Money(category.Amount)}");
             break;
         }
         case "forecast":

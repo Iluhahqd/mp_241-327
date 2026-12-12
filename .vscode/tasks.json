@@ -1,0 +1,47 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Спектр · запуск",
+      "type": "process",
+      "command": "dotnet",
+      "args": [
+        "run",
+        "--project",
+        "src/Spektr.Desktop"
+      ],
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Спектр · тесты",
+      "type": "process",
+      "command": "dotnet",
+      "args": [
+        "test",
+        "Spektr.slnx"
+      ],
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Автопульс · запуск",
+      "type": "process",
+      "command": "dotnet",
+      "args": [
+        "run",
+        "--project",
+        "AutoPulse/src/AutoPulse.Desktop"
+      ],
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Автопульс · тесты",
+      "type": "process",
+      "command": "dotnet",
+      "args": [
+        "test",
+        "AutoPulse/AutoPulse.slnx"
+      ],
+      "problemMatcher": "$msCompile"
+    }
+  ]
+}

@@ -19,7 +19,9 @@ public partial class MainWindow
             .Select(pace => (Pace: pace, Result: _planner.Calculate(journal, today, _preferences.Days, pace))).ToArray();
         var active = comparison.Single(item => item.Pace == _preferences.Pace).Result;
         var baseline = comparison.Single(item => item.Pace == DrivingPace.Typical).Result;
-        var max = Math.Max(1, comparison.Max(item => item.Result.Reserve));
+        var max = comparison.Max(item => item.Result.Reserve);
+        if (max == 0)
+            max = 1;
 
         ReserveLabel.Text = Labels.Money(active.Reserve);
         var count = active.Items.Count(item => item.IsWithin(active.Through));
@@ -38,17 +40,24 @@ public partial class MainWindow
             ScenarioRows.Children.Add(ScenarioButton(pace, result, max));
 
         ForecastRows.Children.Clear();
+        if (active.Items.Any(item => item.Date is null))
+            ForecastRows.Children.Add(Empty("Работы без даты пока не входят в резерв. Добавьте показания одометра за разные дни."));
         if (active.Items.Count == 0)
         {
-            ForecastRows.Children.Add(Empty("Добавьте работы в регламент, чтобы видеть их сроки и бюджет."));
+            ForecastRows.Children.Add(Empty("Нажмите «+ Работа» и укажите, когда и при каком пробеге вы проходили ТО."));
             return;
         }
 
         foreach (var item in active.Items)
         {
             var due = item.Date is { } date ? Labels.Date(date) : "Без даты";
-            var info = item.Date is null ? "" : item.Date < today ? " · срок прошёл"
-                : item.Date > active.Through ? " · за горизонтом" : " · в резерве";
+            var info = item.Date switch
+            {
+                null => "",
+                var whenDue when whenDue < today => " · срок прошёл",
+                var whenDue when whenDue > active.Through => " · за горизонтом",
+                _ => " · в резерве"
+            };
 
             var day = Text(due, item.Date < today ? "overdue" : item.IsWithin(active.Through) ? "accentText" : "muted");
             day.FontWeight = FontWeight.Bold;
@@ -103,7 +112,11 @@ public partial class MainWindow
     private void RenderJournal(Journal journal)
     {
         var category = CategoryBox.SelectedIndex;
-        var entries = journal.Entries.Reverse().Where(entry => category <= 0 || (int)entry.Category == category - 1).ToArray();
+        var search = SearchBox.Text?.Trim() ?? "";
+        var entries = Report(journal).Entries.Reverse()
+            .Where(entry => category <= 0 || (int)entry.Category == category - 1)
+            .Where(entry => entry.Title.Contains(search, StringComparison.OrdinalIgnoreCase))
+            .ToArray();
         var pageCount = Math.Max(1, (entries.Length + EntryPageSize - 1) / EntryPageSize);
         _entryPage = Math.Clamp(_entryPage, 0, pageCount - 1);
         JournalSummary.Text = $"{Labels.Money(entries.Sum(entry => entry.Amount))} · Записей: {entries.Length}";
@@ -124,8 +137,8 @@ public partial class MainWindow
         }
 
         if (entries.Length == 0)
-            JournalRows.Children.Add(Empty(category <= 0 ? "Добавьте первую запись о расходах или пробеге."
-                : "В этой категории пока нет записей."));
+            JournalRows.Children.Add(Empty(journal.Entries.Count == 0 ? "Добавьте первую запись о расходах или пробеге."
+                : "Записей по этим условиям нет. Измените фильтры или нажмите «Сбросить»."));
     }
 
     private void RenderPlans(Journal journal)
@@ -151,7 +164,7 @@ public partial class MainWindow
     private void FilterChanged(object? sender, SelectionChangedEventArgs args)
     {
         _entryPage = 0;
-        if (_ready)
+        if (_ready && _page == Page.Journal)
             RenderJournal(_session.Current);
     }
 

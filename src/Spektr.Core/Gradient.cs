@@ -13,8 +13,8 @@ public sealed class Gradient
 
     public Gradient(int angle, IEnumerable<ColorStop> stops)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(angle);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(angle, 360);
+        if (angle is < 0 or > 360)
+            throw new ArgumentOutOfRangeException(nameof(angle), "Угол должен быть от 0 до 360°.");
         ArgumentNullException.ThrowIfNull(stops);
 
         var ordered = stops.Take(MaxStops + 1).OrderBy(stop => stop.Position).ToArray();
@@ -32,6 +32,8 @@ public sealed class Gradient
 
     public Gradient WithAngle(int angle) => new(angle, Stops);
 
+    public Gradient Reverse() => new(Angle, Stops.Reverse().Select(stop => stop with { Position = 100 - stop.Position }));
+
     public Gradient WithStop(int index, ColorStop stop)
     {
         var updated = Stops.ToArray();
@@ -39,6 +41,7 @@ public sealed class Gradient
         return new Gradient(Angle, updated);
     }
 
+    // Вставляем точку посередине самого длинного участка, сохраняя его цвет.
     public Gradient AddStop()
     {
         var first = Stops[0];
@@ -80,6 +83,7 @@ public sealed class Gradient
             if (position >= end.Position)
                 continue;
 
+            // Доля пути от левой точки до правой определяет вклад каждого цвета.
             var start = Stops[index - 1];
             return start.Color.Blend(end.Color,
                 (position - start.Position) / (double)(end.Position - start.Position));
@@ -97,7 +101,7 @@ public sealed class Gradient
         }
     }
 
-    // The projection across both axes follows the CSS linear-gradient angle convention.
+    // Проекция ширины и высоты на направление градиента даёт длину линии в CSS.
     public GradientLine GetLine(double width, double height)
     {
         var (x, y) = Direction;

@@ -23,14 +23,16 @@ internal static class Dialogs
             {modifier}+O — открыть файл
             {modifier}+S — сохранить состояние
             {modifier}+Shift+S — сохранить состояние в новый файл
-            {modifier}+E — открыть экспорт
+            {modifier}+Z / {modifier}+Y — отменить / вернуть изменение
+            {modifier}+E — открыть экспорт кода и PNG
             """));
         body.Children.Add(Paragraph("Выберите палитру или настройте угол и от 2 до 6 цветовых точек. Нажмите на образец рядом с HEX, чтобы открыть палитру цветов. Для применения числового значения нажмите Enter или перейдите в другое поле."));
+        body.Children.Add(Paragraph("Пипетка показывает цвет в выбранной позиции от 0 до 100%. Нажмите на HEX, чтобы скопировать его. Под ним указан более контрастный цвет текста и его контраст по WCAG для этой позиции."));
         body.Children.Add(Heading("Командная строка"));
         body.Children.Add(CodeBox("""
             spektr presets
             spektr new demo.spektr.json --preset iris
-            spektr show demo.spektr.json
+            spektr sample demo.spektr.json --at 50
             spektr export demo.spektr.json --format css
             spektr --help
             """, 130));
@@ -39,7 +41,7 @@ internal static class Dialogs
         var close = Action("Закрыть", primary: true);
         close.Click += (_, _) => dialog.Close();
         body.Children.Add(Actions(close));
-        dialog.Content = body;
+        dialog.Content = new ScrollViewer { Content = body, MaxHeight = 515 };
         return dialog.ShowDialog(owner);
     }
 
@@ -154,13 +156,44 @@ internal static class Dialogs
             }
         };
 
+        var png = Action("PNG 1080×1920");
+        png.Click += async (_, _) =>
+        {
+            try
+            {
+                var file = await dialog.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+                {
+                    Title = "Сохранить фон телефона",
+                    SuggestedFileName = "gradient.png",
+                    DefaultExtension = "png",
+                    FileTypeChoices = [new FilePickerFileType("PNG") { Patterns = ["*.png"] }],
+                    ShowOverwritePrompt = true
+                });
+                if (file is null)
+                    return;
+
+                using var buffer = new MemoryStream();
+                GradientImage.SavePng(gradient, buffer);
+                buffer.Position = 0;
+                await using var output = await file.OpenWriteAsync();
+                if (output.CanSeek)
+                    output.SetLength(0);
+                await buffer.CopyToAsync(output);
+                status.Text = $"Фон сохранён в «{file.Name}»";
+            }
+            catch (Exception error) when (MainWindow.IsFileProblem(error) || error is NotSupportedException)
+            {
+                status.Text = $"Не удалось сохранить PNG. {error.Message}";
+            }
+        };
+
         var close = Action("Закрыть");
         close.Click += (_, _) => dialog.Close();
 
         dialog.Content = new StackPanel
         {
             Spacing = 12,
-            Children = { Heading("Экспорт градиента"), format, code, Actions(close, save, copy), status }
+            Children = { Heading("Экспорт градиента"), format, code, Actions(close, png, save, copy), status }
         };
         return dialog.ShowDialog(owner);
     }
