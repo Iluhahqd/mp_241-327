@@ -10,7 +10,16 @@
         "--project",
         "src/Spektr.Desktop"
       ],
-      "problemMatcher": "$msCompile"
+      "problemMatcher": "$msCompile",
+      "osx": {
+        "command": "/bin/sh",
+        "args": [
+          ".vscode/dotnet-mac.sh",
+          "run",
+          "--project",
+          "src/Spektr.Desktop"
+        ]
+      }
     },
     {
       "label": "Спектр · тесты",
@@ -20,7 +29,15 @@
         "test",
         "Spektr.slnx"
       ],
-      "problemMatcher": "$msCompile"
+      "problemMatcher": "$msCompile",
+      "osx": {
+        "command": "/bin/sh",
+        "args": [
+          ".vscode/dotnet-mac.sh",
+          "test",
+          "Spektr.slnx"
+        ]
+      }
     },
     {
       "label": "Автопульс · запуск",
@@ -31,7 +48,16 @@
         "--project",
         "AutoPulse/src/AutoPulse.Desktop"
       ],
-      "problemMatcher": "$msCompile"
+      "problemMatcher": "$msCompile",
+      "osx": {
+        "command": "/bin/sh",
+        "args": [
+          ".vscode/dotnet-mac.sh",
+          "run",
+          "--project",
+          "AutoPulse/src/AutoPulse.Desktop"
+        ]
+      }
     },
     {
       "label": "Автопульс · тесты",
@@ -41,7 +67,15 @@
         "test",
         "AutoPulse/AutoPulse.slnx"
       ],
-      "problemMatcher": "$msCompile"
+      "problemMatcher": "$msCompile",
+      "osx": {
+        "command": "/bin/sh",
+        "args": [
+          ".vscode/dotnet-mac.sh",
+          "test",
+          "AutoPulse/AutoPulse.slnx"
+        ]
+      }
     }
   ]
 }

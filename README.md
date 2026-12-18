@@ -21,6 +21,12 @@ dotnet run --project src/Spektr.Desktop
 dotnet run --project AutoPulse/src/AutoPulse.Desktop
 ```
 
+## Если на Mac VS Code не находит dotnet
+
+В приложении «Терминал» выполните `dotnet --list-sdks`. Для проектов нужна строка с версией `10.0.xxx`. Если команда недоступна, проверьте также `/usr/local/share/dotnet/dotnet --list-sdks`. Задачи VS Code для macOS сами проверяют этот путь, Homebrew и пользовательскую папку `.dotnet`.
+
+Если SDK 10 отсутствует, установите [SDK .NET 10 для macOS](https://dotnet.microsoft.com/download/dotnet/10.0) и полностью перезапустите VS Code через ⌘Q. В меню Apple → «Об этом Mac» можно узнать тип процессора. Для Apple M выбирайте Arm64, для Intel — x64.
+
 ## Как найти нужный код
 
 У «Спектра» исходники лежат в `src`, у «Автопульса» — в `AutoPulse/src`. В обоих проектах одинаковые роли каталогов.
