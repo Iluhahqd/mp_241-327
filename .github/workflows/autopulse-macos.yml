@@ -20,12 +20,12 @@ permissions:
 
 jobs:
   package:
-    name: macOS 15 / ${{ matrix.rid }}
+    name: ${{ matrix.runner }} / ${{ matrix.rid }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-15
+          - runner: macos-26
             rid: osx-arm64
           - runner: macos-15-intel
             rid: osx-x64
