@@ -1,0 +1,96 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using AutoPulse.Core;
+using Avalonia.Platform;
+
+namespace AutoPulse.Desktop.Studio;
+
+internal record Mesh(string Key, string Parent, string Material, Vector3 Color,
+    Vector3[] Positions, Vector3[] Normals, int[] Indices);
+
+internal sealed class CarModel
+{
+    private static readonly Dictionary<BodyStyle, CarModel> Cache = [];
+    public readonly Mesh[] Meshes;
+    public readonly Dictionary<string, Vector3> Centers;
+    public readonly BodyStyle Style;
+    public static CarModel Load(BodyStyle style)
+    {
+        lock (Cache)
+            return Cache.TryGetValue(style, out var model) ? model : Cache[style] = new(style);
+    }
+
+    // Читаем только собственные GLB с плотно упакованными float3 и индексами uint32.
+    private CarModel(BodyStyle style)
+    {
+        Style = style;
+        using var stream = AssetLoader.Open(new Uri($"avares://AutoPulse.Desktop/Assets/Cars/{style}.glb"));
+        using var reader = new BinaryReader(stream);
+        if (reader.ReadUInt32() != 0x46546C67 || reader.ReadUInt32() != 2)
+            throw new InvalidDataException("Неверный формат 3D-модели.");
+        reader.ReadUInt32();
+        int length = reader.ReadInt32();
+        reader.ReadUInt32();
+        using var document = JsonDocument.Parse(reader.ReadBytes(length));
+        var root = document.RootElement;
+        var binarySize = reader.ReadInt32();
+        reader.ReadUInt32();
+        var data = reader.ReadBytes(binarySize);
+        T[] Read<T>(JsonElement index) where T : unmanaged
+        {
+            var accessor = root.GetProperty("accessors")[index.GetInt32()];
+            var view = root.GetProperty("bufferViews")[accessor.GetProperty("bufferView").GetInt32()];
+            var bytes = data.AsSpan(view.GetProperty("byteOffset").GetInt32(), view.GetProperty("byteLength").GetInt32());
+            return MemoryMarshal.Cast<byte, T>(bytes).ToArray();
+        }
+
+        var meshes = new List<Mesh>();
+        foreach (var mesh in root.GetProperty("meshes").EnumerateArray())
+        {
+            // После @ указана петля, которую используют соседние детали двери.
+            var keys = mesh.GetProperty("name").GetString()!.Split('@');
+            Parts.Get(keys[0]);
+            foreach (var primitive in mesh.GetProperty("primitives").EnumerateArray())
+            {
+                var attributes = primitive.GetProperty("attributes");
+                var material = root.GetProperty("materials")[primitive.GetProperty("material").GetInt32()];
+                var rgb = material.GetProperty("pbrMetallicRoughness").GetProperty("baseColorFactor");
+                meshes.Add(new Mesh(keys[0], keys[^1], material.GetProperty("name").GetString()!,
+                    new Vector3(rgb[0].GetSingle(), rgb[1].GetSingle(), rgb[2].GetSingle()) * 255,
+                    Read<Vector3>(attributes.GetProperty("POSITION")), Read<Vector3>(attributes.GetProperty("NORMAL")),
+                    Read<int>(primitive.GetProperty("indices"))));
+            }
+        }
+        Meshes = meshes.ToArray();
+        Centers = Meshes.GroupBy(m => m.Key).ToDictionary(g => g.Key, g =>
+        {
+            var points = g.SelectMany(m => m.Positions).ToArray();
+            return (points.Aggregate(Vector3.Min) + points.Aggregate(Vector3.Max)) / 2;
+        });
+    }
+
+    public Matrix4x4 Hinge(string key, float open)
+    {
+        if (open == 0) return Matrix4x4.Identity;
+        if (key.StartsWith("door", StringComparison.Ordinal))
+        {
+            int side = key.EndsWith('L') ? -1 : 1;
+            return Matrix4x4.CreateRotationY(side * open * 1.08f,
+                new Vector3(key[4] == 'F' ? .876f : -.16f, 0, side * .852f));
+        }
+
+        var height = Style == BodyStyle.Crossover ? 1.13f : 1.01f;
+        return key switch
+        {
+            "hood" => Matrix4x4.CreateRotationZ(open * .91f, new(1, height, 0)),
+            "trunk" => Matrix4x4.CreateRotationZ(-open * 1.14f, Style switch
+            {
+                BodyStyle.Sedan => new(-1.85f, 1.1f, 0),
+                BodyStyle.Hatchback => new(-1.327f, 1.45f, 0),
+                _ => new(-1.456f, 1.65f, 0)
+            }),
+            _ => Matrix4x4.Identity
+        };
+    }
+}
