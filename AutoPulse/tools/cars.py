@@ -130,7 +130,14 @@ def cabin(h):
     oval('dash', 'black', (.572, y+.066, -.38), (.07, .107, .215), .32, .28)
     for z in [-.47, -.29]:
         strip('dash', 'ice', [(.485, y+.067+.061*sin(a), z+.061*cos(a)) for a in np.linspace(-.6, pi+1, 28)], .004)
+        for angle in np.linspace(-.5, pi+.5, 13):
+            strip('dash', 'led', [(.481, y+.067+r*sin(angle), z+r*cos(angle)) for r in [.047, .054]], .0016, 4)
         strip('dash', 'red', [(.482, y+.067, z), (.482, y+.107, z-.032)], .004)
+    for z in [.51, -.69]:
+        oval('dash', 'dark', (.534, y+.021, z), (.034, .043, .102), .24)
+        for offset in [-.023, 0, .023]:
+            strip('dash', 'rotor', [(.498, y+.021+offset, z-.085), (.498, y+.021+offset, z+.085)], .004)
+    strip('dash', 'ice', [(.536, y-.04, z) for z in np.linspace(.18, .72, 14)], .004)
     oval('console', 'dark', (.13, .47, 0), (.54, .124, .132), .27)
     oval('console', 'black', (.511, y+.065, 0), (.043, .129, .18), .25, .3)
     for j in range(6):
@@ -139,6 +146,8 @@ def cabin(h):
     oval('console', 'chrome', (.26, .624, 0), (.046, .095, .049))
     oval('console', 'trim', (.26, .7, 0), (.061, .04, .048))
     for side in [-1, 1]:
+        oval('console', 'rotor', (.494, y-.104, .083*side), (.022, .028, .028))
+        oval('console', 'dark', (.477, y-.104, .083*side), (.014, .023, .023))
         for x in [0, -.89]:
             z = .395*side
             oval('seats', 'seat', (x, .483, z), (.28, .119, .25), .42)
@@ -235,6 +244,19 @@ def model(name, front, rear, axle, r, h, roof, roof_start, rear_glass, windshiel
         oval(mirror, 'paint', (.72, h+.086, s*1.016), (.103, .063, .132), .64)
         oval(mirror, 'lens', (.644, h+.086, s*1.016), (.025, .048, .109))
         strip(mirror, 'led', [(.812, h+.077, s*.967), (.82, h+.077, s*1.075)], .006)
+        for end, lx, dist, section, material in [('light', front, -.426, .75, 'lens'), ('lamp', -rear, .29, .748, 'red')]:
+            # Боковая секция оптики продолжает линию фары над аркой.
+            def corner(t, offset):
+                xx = lx+t*dist
+                xx, yy, zz = side_at(xx, s, section+.17*t+offset*(1-.92*t))
+                return xx, yy, zz+s*.008
+            surface(end+letter, material, [[corner(t, offset) for t in np.linspace(0, 1, 16)]
+                                            for offset in np.linspace(-.084, .11, 9)])
+            strip(end+letter, 'led' if end == 'light' else 'red',
+                  [corner(t, .035) for t in np.linspace(0, .94, 19)], .009)
+            if end == 'light':
+                strip(end+letter, 'amber', [corner(t, -.03) for t in np.linspace(.61, .92, 9)], .006)
+        strip('wingB'+letter, 'chrome', [side_at(x, s, .077) for x in np.linspace(-axle+r+.11, axle-r-.11, 24)], .009)
         if suv:
             strip('roof', 'chrome', [(*top(x, s*.85)[:1], top(x, s*.85)[1]+.034, top(x, s*.85)[2])
                                        for x in np.linspace(roof_start, .04, 22)], .022)
@@ -248,6 +270,13 @@ def model(name, front, rear, axle, r, h, roof, roof_start, rear_glass, windshiel
             strip(group, 'dark', [top(x, t) for t in np.linspace(-1, 1, 19)], .008)
 
     oval('engine', 'black', (0, base+.014, 0), (axle+.37, .055, .68), .2)
+    oval('dash', 'dark', (.905, .479, 0), (.04, .297, .763), .26)
+    surface('dash', 'trim', [[(.82, h-.16, z), (windshield, h-.041, z)]
+                             for z in np.linspace(-.8, .8, 18)])
+    surface('dash', 'dark', [[(windshield, .315, z), (windshield, h-.041, z)]
+                               for z in np.linspace(-.8, .8, 18)])
+    oval('tail', 'dark', (-axle-.045, h-.416, 0), (.033, .34, .656), .2)
+    oval('tail', 'trim', (-rear+.423, .373, 0), (.408, .065, .691), .2)
     oval('engine', 'trim', (1.47, h-.376, 0), (.425, .19, .588), .25)
     for z in np.linspace(-.316, .316, 7):
         oval('engine', 'rotor', (1.473, h-.177, z), (.226, .028, .024), .3)
@@ -273,9 +302,13 @@ def model(name, front, rear, axle, r, h, roof, roof_start, rear_glass, windshiel
         if sign > 0:
             patch(bumper, 'black', [(.103, -.61, .61), (.165, -.696, .696), (.425, -.553, .553),
                                      (.475, -.49, .49)], .012)
+            for v in [.16, .245, .33, .415]:
+                strip(bumper, 'rotor', [face(t, v, .02) for t in np.linspace(-.49, .49, 22)], .004)
             for t in np.linspace(-.48, .48, 19):
                 strip(bumper, 'trim', [face(t*1.16, .14, .021), face(t, .43, .021)], .007)
             patch(bumper, 'black', [(.59, -.36, .36), (.805, -.59, .59)], .012)
+            for t in np.linspace(-.35, .35, 13):
+                strip(bumper, 'trim', [face(t, .62, .018), face(t*1.16, .775, .018)], .007)
             strip(bumper, 'chrome', [face(t, .79, .022) for t in np.linspace(-.61, .61, 27)], .009)
         else:
             patch(group, 'dark', [(.684, -.82, .82), (.783, -.82, .82)], .016)
@@ -293,7 +326,8 @@ def model(name, front, rear, axle, r, h, roof, roof_start, rear_glass, windshiel
             else:
                 oval(bumper, 'chrome', (x-.076, base+.062, s*.56), (.09, .042, .103), .5)
                 oval(bumper, 'black', (x-.152, base+.062, s*.56), (.02, .035, .087), .5)
-        oval(bumper, 'dark', (x+sign*.146, base+.295, 0), (.019, .065, .246), .21)
+        oval(bumper, 'dark', (x+sign*.13, base+.298, 0), (.02, .062, .221), .25)
+        oval(bumper, 'trim', (x+sign*.15, base+.298, 0), (.004, .05, .199), .23)
         oval(group, 'chrome', (x+sign*.055, belt(x)-.011, 0), (.018, .031, .039))
     save(name)
 

@@ -27,6 +27,7 @@ public sealed class CarView : Control
     private bool _drag, _pan, _moved, _light, _dirty = true;
     private string? _selected, _hover;
     private float _speed;
+    private ulong _lastMotion;
 
     public event Action<string?>? Pick;
     public event Action<string?>? Hover;
@@ -110,7 +111,8 @@ public sealed class CarView : Control
             if (Math.Abs(center.Z) < .4f) yaw = center.X > 0 ? 1.38f : -1.38f;
             else if (Math.Abs(center.X) > 1.8f) yaw += Math.Sign(center.X) * (key.EndsWith('R') ? -1 : 1) * .95f;
             var pitch = key is "roof" or "hood" or "trunk" or "engine" ? .9f : .18f;
-            _goal = new(yaw, pitch, key == "roof" ? 1.14f : 1.64f, center);
+            float zoom = key is "roof" or "hood" or "trunk" ? 1.13f : 1.64f;
+            _goal = new(yaw, pitch, zoom, center);
             if (_view.Inside) _view = View.Home;
         }
         _speed = 0;
@@ -126,7 +128,7 @@ public sealed class CarView : Control
     private void Animate()
     {
         if (!this.IsEffectivelyVisible) { _timer.Stop(); return; }
-        bool busy = false;
+        bool busy = _drag && _moved;
         if (!_drag)
         {
             _goal = _goal with { Yaw = _goal.Yaw + _speed };
@@ -212,6 +214,7 @@ public sealed class CarView : Control
         _moved = true;
         var delta = point - _previous;
         _previous = point;
+        _lastMotion = e.Timestamp;
         SetHover(null);
         if (_pan)
         {
@@ -230,6 +233,7 @@ public sealed class CarView : Control
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
+        if (e.Timestamp > _lastMotion + 80) _speed = 0;
         var pick = _drag && !_pan && !_moved;
         _drag = false;
         e.Pointer.Capture(null);

@@ -170,6 +170,7 @@ public partial class MainWindow
             }
         };
         Scene.Configure(body, garage.Paint, garage.Rims, _preferences.Light, marks);
+        Scene.Select(_part, false);
         Modes.Children.Clear();
         if (inspection != null)
             Modes.Children.Add(Link("Все осмотры", () => Navigate(InspectNav, new RoutedEventArgs())));
