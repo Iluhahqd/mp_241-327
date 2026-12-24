@@ -28,7 +28,7 @@ static async Task RunAsync(string[] arguments)
     if (arguments is [] or ["help"] or ["--help"] or ["-h"])
     {
         Console.WriteLine("""
-            Спектр — редактор линейных градиентов
+            Спектр — редактор градиентов
 
             spektr presets
             spektr new ФАЙЛ [--preset ID] [--angle 0..360]
@@ -37,7 +37,7 @@ static async Task RunAsync(string[] arguments)
             spektr sample ФАЙЛ --at ПРОЦЕНТ
             spektr export ФАЙЛ --format css|swiftui|compose [--output ФАЙЛ]
 
-            Позиция точки задаётся целым числом от 0 до 100. Допустимо от 2 до 6 точек.
+            Позиция точки задаётся целым числом от 0 до 100. Допустимо от 2 до 16 точек.
             Без --output код выводится в терминал.
             """);
         return;
@@ -61,6 +61,7 @@ static async Task RunAsync(string[] arguments)
             break;
         case "show" when arguments.Length == 2:
             var gradient = await GradientFile.LoadAsync(path);
+            Console.WriteLine($"Тип: {gradient.Shape.Kind}");
             Console.WriteLine($"Угол: {gradient.Angle}°");
             foreach (var stop in gradient.Stops)
                 Console.WriteLine($"{stop.Color.Hex}  {stop.Position}%");
@@ -116,7 +117,7 @@ static async Task CreateAsync(string path, Dictionary<string, List<string>> opti
     var angleText = options.GetValueOrDefault("--angle")?[0];
     var angle = angleText is null ? preset.Angle : ReadInteger(angleText, 360, "угол");
     var stops = customStops is null ? preset.Stops : customStops.Select(ReadStop);
-    var gradient = new Gradient(angle, stops);
+    var gradient = preset.WithAngle(angle).WithStops(stops);
     await GradientFile.SaveAsync(path, gradient);
     Console.WriteLine(Path.GetFullPath(path));
 }

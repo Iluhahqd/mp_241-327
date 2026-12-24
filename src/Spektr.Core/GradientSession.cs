@@ -10,6 +10,7 @@ public sealed class GradientSession(Gradient initialGradient)
     public string? FilePath { get; private set; }
     public bool IsDirty => !Current.HasSameValues(_savedGradient);
     public bool CanUndo => _undo.Count > 0;
+    public IReadOnlyList<Gradient> History => _undo.ToArray();
     public bool CanRedo => _redo.Count > 0;
 
     public event EventHandler? Changed;

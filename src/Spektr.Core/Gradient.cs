@@ -2,16 +2,16 @@ using System.Collections.ObjectModel;
 
 namespace Spektr.Core;
 
-public sealed record ColorStop(RgbColor Color, int Position);
+public sealed record ColorStop(RgbColor Color, int Position, double? X = null, double? Y = null, bool Locked = false);
 
 public readonly record struct GradientLine(double StartX, double StartY, double EndX, double EndY);
 
 public sealed class Gradient
 {
     public const int MinStops = 2;
-    public const int MaxStops = 6;
+    public const int MaxStops = 16;
 
-    public Gradient(int angle, IEnumerable<ColorStop> stops)
+    public Gradient(int angle, IEnumerable<ColorStop> stops, Shape? shape = null, Motion? motion = null)
     {
         if (angle is < 0 or > 360)
             throw new ArgumentOutOfRangeException(nameof(angle), "Угол должен быть от 0 до 360°.");
@@ -23,6 +23,13 @@ public sealed class Gradient
         if (ordered.Any(stop => stop.Position is < 0 or > 100))
             throw new ArgumentException("Позиция точки должна быть от 0 до 100%.", nameof(stops));
 
+        Shape = shape ?? new();
+        Motion = motion ?? new();
+        Motion.Validate();
+        Shape.Validate();
+        if (ordered.Any(s => s.X.HasValue != s.Y.HasValue || s.X is { } x &&
+                (!Shape.Valid(x, 0, 1) || !Shape.Valid(s.Y!.Value, 0, 1))))
+            throw new ArgumentException("Координаты узла должны лежать в пределах холста.");
         Angle = angle == 360 ? 0 : angle;
         Stops = Array.AsReadOnly(ordered);
     }
@@ -30,15 +37,46 @@ public sealed class Gradient
     public int Angle { get; }
     public ReadOnlyCollection<ColorStop> Stops { get; }
 
-    public Gradient WithAngle(int angle) => new(angle, Stops);
+    public Shape Shape { get; }
+    public Motion Motion { get; }
 
-    public Gradient Reverse() => new(Angle, Stops.Reverse().Select(stop => stop with { Position = 100 - stop.Position }));
+    public Gradient WithAngle(int angle) => new(angle, Stops, Shape, Motion);
+    public Gradient WithMotion(Motion motion) => new(Angle, Stops, Shape, motion);
+    public Gradient WithShape(Shape shape) => new(Angle, Stops, shape, Motion);
+    public Gradient WithStops(IEnumerable<ColorStop> stops) => new(Angle, stops, Shape, Motion);
+    public Gradient Distribute() => WithStops(Stops.Select((s, i) => s with { Position = Percent(i, Stops.Count) }));
+    public Gradient WithPalette(IReadOnlyList<RgbColor> colors) =>
+        WithStops(colors.Select((color, i) => new ColorStop(color, Percent(i, colors.Count))));
+    public static int Percent(int index, int count) => (int)Math.Round(100d * index / (count - 1));
+
+    public (double X, double Y) Node(int i)
+    {
+        if (Stops[i].X is { } x) return (x, Stops[i].Y!.Value);
+        if (Stops.Count == 2) return i == 0 ? (.22, .25) : (.78, .75);
+        double a = Math.Tau * i / Stops.Count - 2.3;
+        return (.5 + .41 * Math.Cos(a), .5 + .41 * Math.Sin(a));
+    }
+
+    public Gradient Randomize(Random random)
+    {
+        double hue = random.Next(360);
+        return WithStops(Stops.Select((s, i) => s.Locked ? s : s with
+        {
+            Color = ColorSpace.FromHsv(hue + i * 57 + random.Next(-17, 18),
+                .45 + random.NextDouble() * .48, .64 + random.NextDouble() * .36, s.Color.Alpha)
+        })).WithAngle(random.Next(360));
+    }
+
+    public Gradient Reverse() => WithStops(Stops.Reverse().Select((stop, i) => stop with
+    {
+        Position = 100 - stop.Position, X = Stops[i].X, Y = Stops[i].Y
+    }));
 
     public Gradient WithStop(int index, ColorStop stop)
     {
         var updated = Stops.ToArray();
         updated[index] = stop;
-        return new Gradient(Angle, updated);
+        return WithStops(updated);
     }
 
     // Вставляем точку посередине самого длинного участка, сохраняя его цвет.
@@ -61,17 +99,17 @@ public sealed class Gradient
             (start, end) = (last.Position, 100);
 
         var position = (start + end) / 2;
-        return new Gradient(Angle, Stops.Append(new ColorStop(ColorAt(position), position)));
+        return WithStops(Stops.Append(new ColorStop(ColorAt(position), position)));
     }
 
     public Gradient RemoveStop(int index)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(index);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, Stops.Count);
-        return new Gradient(Angle, Stops.Where((_, currentIndex) => currentIndex != index));
+        return WithStops(Stops.Where((_, currentIndex) => currentIndex != index));
     }
 
-    public RgbColor ColorAt(int position)
+    public RgbColor ColorAt(double position)
     {
         var first = Stops[0];
         if (position < first.Position)
@@ -106,9 +144,10 @@ public sealed class Gradient
     {
         var (x, y) = Direction;
         var halfSpan = (Math.Abs(x) * width + Math.Abs(y) * height) / 2;
-        return new GradientLine(width / 2 - x * halfSpan, height / 2 - y * halfSpan,
-            width / 2 + x * halfSpan, height / 2 + y * halfSpan);
+        halfSpan *= Shape.Scale;
+        double cx = width * Shape.CenterX, cy = height * Shape.CenterY;
+        return new GradientLine(cx - x * halfSpan, cy - y * halfSpan, cx + x * halfSpan, cy + y * halfSpan);
     }
 
-    public bool HasSameValues(Gradient other) => Angle == other.Angle && Stops.SequenceEqual(other.Stops);
+    public bool HasSameValues(Gradient other) => Angle == other.Angle && Shape == other.Shape && Motion == other.Motion && Stops.SequenceEqual(other.Stops);
 }
