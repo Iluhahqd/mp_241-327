@@ -33,6 +33,7 @@ public sealed class DesktopTests
         window.Show();
         try
         {
+            Click(window.FindControl<Button>("ForecastNav")!);
             Assert.Equal(Labels.Money(14_000), window.FindControl<TextBlock>("ReserveLabel")!.Text);
             var scenarios = window.FindControl<StackPanel>("ScenarioRows")!;
             var calm = Assert.IsType<Button>(scenarios.Children[0]);
@@ -81,6 +82,8 @@ public sealed class DesktopTests
         window.Show();
         try
         {
+            Capture(window, "garage");
+            Click(window.FindControl<Button>("ForecastNav")!);
             Capture(window, "forecast");
             Click(window.FindControl<Button>("ExpensesNav")!);
             Capture(window, "expenses");
@@ -94,6 +97,19 @@ public sealed class DesktopTests
             Capture(window, "journal");
             Click(window.FindControl<Button>("PlansNav")!);
             Capture(window, "plans");
+            foreach (var name in new[] { "Workshop", "Inspect", "Safety" })
+            {
+                Click(window.FindControl<Button>(name + "Nav")!);
+                Capture(window, name);
+            }
+            Click(window.FindControl<Button>("HomeNav")!);
+            window.Width = 930;
+            window.Height = 600;
+            Capture(window, "compact");
+            window.FindControl<ComboBox>("ThemeBox")!.SelectedIndex = 1;
+            window.Width = 1440;
+            window.Height = 960;
+            Capture(window, "light");
         }
         finally
         {

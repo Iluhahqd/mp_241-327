@@ -5,13 +5,13 @@ namespace AutoPulse.Core;
 public enum JournalCategory { Fuel, Service, Repair, Insurance, Other }
 
 public sealed record JournalEntry(
-    Guid Id, DateOnly Date, int Odometer, JournalCategory Category, string Title, decimal Amount);
+    Guid Id, DateOnly Date, int Odometer, JournalCategory Category, string Title, decimal Amount, string? Part = null);
 
 public sealed record MaintenancePlan(
     Guid Id, string Title, DateOnly LastDate, int LastOdometer, int? IntervalDays, int? IntervalKm, decimal Budget,
-    Guid? LastEntryId = null);
+    Guid? LastEntryId = null, string? Part = null);
 
-public sealed class Journal
+public sealed partial class Journal
 {
     public const int MaxOdometer = 9_999_999;
     public const int MaxIntervalDays = 3_650;
@@ -19,7 +19,7 @@ public sealed class Journal
     public const decimal MaxAmount = 999_999_999.99m;
     public static DateOnly FirstDate { get; } = new(1900, 1, 1);
 
-    public Journal(string car, IEnumerable<JournalEntry> entries, IEnumerable<MaintenancePlan> plans)
+    public Journal(string car, IEnumerable<JournalEntry> entries, IEnumerable<MaintenancePlan> plans, Garage? garage = null)
     {
         Car = Text(car, 70, "Название автомобиля");
 
@@ -56,29 +56,36 @@ public sealed class Journal
                 throw new ArgumentException("Работа ссылается на несовместимую запись о выполнении.");
         }
 
+        Garage = garage ?? new Garage();
+        Garage.Validate(entriesById);
         Entries = Array.AsReadOnly(entryList);
         Plans = Array.AsReadOnly(planList);
     }
 
     public string Car { get; }
+    public Garage Garage { get; }
     public ReadOnlyCollection<JournalEntry> Entries { get; }
     public ReadOnlyCollection<MaintenancePlan> Plans { get; }
 
     public static Journal Empty(string car) => new(car, [], []);
 
-    public Journal WithCar(string car) => new(car, Entries, Plans);
+    public Journal WithCar(string car) => new(car, Entries, Plans, Garage);
 
     public Journal Put(JournalEntry entry) => new(Car, ReplaceOrAppend(Entries, entry, item => item.Id),
         Plans.Select(plan => plan.LastEntryId == entry.Id
             ? plan with { LastDate = entry.Date, LastOdometer = entry.Odometer }
-            : plan));
+            : plan), Garage);
 
-    public Journal Put(MaintenancePlan plan) => new(Car, Entries, ReplaceOrAppend(Plans, plan, item => item.Id));
+    public Journal Put(MaintenancePlan plan) => new(Car, Entries, ReplaceOrAppend(Plans, plan, item => item.Id), Garage);
 
     public Journal RemoveEntry(Guid id) => new(Car, Entries.Where(entry => entry.Id != id),
-        Plans.Select(plan => plan.LastEntryId == id ? plan with { LastEntryId = null } : plan));
+        Plans.Select(plan => plan.LastEntryId == id ? plan with { LastEntryId = null } : plan),
+        Garage with
+        {
+            Repairs = Garage.Repairs.ConvertAll(r => r.EntryId == id ? r with { EntryId = null } : r)
+        });
 
-    public Journal RemovePlan(Guid id) => new(Car, Entries, Plans.Where(plan => plan.Id != id));
+    public Journal RemovePlan(Guid id) => new(Car, Entries, Plans.Where(plan => plan.Id != id), Garage);
 
     public Journal Complete(Guid planId, JournalEntry entry)
     {
@@ -94,7 +101,7 @@ public sealed class Journal
             throw new ArgumentException("Такая запись уже есть в журнале.");
 
         var next = plan with { LastDate = entry.Date, LastOdometer = entry.Odometer, LastEntryId = entry.Id };
-        return new Journal(Car, Entries.Append(entry), ReplaceOrAppend(Plans, next, item => item.Id));
+        return new Journal(Car, Entries.Append(entry), ReplaceOrAppend(Plans, next, item => item.Id), Garage);
     }
 
     private static IEnumerable<T> ReplaceOrAppend<T>(IEnumerable<T> items, T value, Func<T, Guid> idOf)
@@ -120,6 +127,7 @@ public sealed class Journal
         if (entry.Id == Guid.Empty || !Enum.IsDefined(entry.Category))
             throw new ArgumentException("У записи некорректный идентификатор или категория.");
 
+        if (entry.Part is not null) Parts.Get(entry.Part);
         Text(entry.Title, 100, "Описание записи");
         ValidateReading(entry.Date, entry.Odometer);
         ValidateAmount(entry.Amount);
@@ -130,6 +138,7 @@ public sealed class Journal
         if (plan.Id == Guid.Empty)
             throw new ArgumentException("У работы некорректный идентификатор.");
 
+        if (plan.Part is not null) Parts.Get(plan.Part);
         Text(plan.Title, 100, "Название работы");
         ValidateReading(plan.LastDate, plan.LastOdometer);
         ValidateAmount(plan.Budget);
@@ -139,7 +148,7 @@ public sealed class Journal
             throw new ArgumentException("Интервал должен быть от 1 до 3650 дней или от 1 до 1 000 000 км.");
     }
 
-    private static string Text(string? value, int max, string name)
+    internal static string Text(string? value, int max, string name)
     {
         var text = value?.Trim() ?? "";
         if (text.Length == 0 || text.Length > max || text.Any(char.IsControl))
@@ -153,7 +162,7 @@ public sealed class Journal
             throw new ArgumentException("Укажите дату начиная с 1900 года и пробег от 0 до 9 999 999 км.");
     }
 
-    private static void ValidateAmount(decimal amount)
+    internal static void ValidateAmount(decimal amount)
     {
         if (amount < 0 || amount > MaxAmount || decimal.Round(amount, 2) != amount)
             throw new ArgumentException("Сумма должна быть от 0 до 999 999 999,99 ₽, с точностью до копеек.");

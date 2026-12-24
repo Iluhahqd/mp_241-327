@@ -37,6 +37,15 @@ public partial class MainWindow
             : $"С {Labels.Date(report.Entries[0].Date)} по {Labels.Date(report.Entries[^1].Date)}  ·  " +
               $"{TotalSpent.Text} ÷ {Travelled.Text} = {UnitCost.Text} за км";
 
+        var daily = report.Entries.GroupBy(e => e.Date)
+            .Select(day => (day.Key, day.Sum(e => e.Amount))).ToArray();
+        ChartBox.IsVisible = daily.Length >= 2 && report.Total > 0;
+        if (ChartBox.IsVisible)
+        {
+            FromDate.Text = Labels.Date(daily[0].Key);
+            ThroughDate.Text = Labels.Date(daily[^1].Key);
+            Trend.SetData(daily, _preferences.Light, label => TrendHint.Text = label);
+        }
         ExpenseRows.Children.Clear();
         if (report.Entries.Count == 0)
             ExpenseRows.Children.Add(Empty("За этот период нет записей. Выберите другой период или добавьте расход."));

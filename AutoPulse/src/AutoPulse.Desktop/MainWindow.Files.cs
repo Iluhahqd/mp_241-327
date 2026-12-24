@@ -50,9 +50,13 @@ public partial class MainWindow
                 return;
             }
 
+            Status.Text = "Читаю журнал…";
             var journal = await JournalFile.ReadAsync(path);
             if (!await ResolveUnsavedAsync())
+            {
+                Status.Text = "Открытие отменено.";
                 return;
+            }
             if (string.Equals(path, _session.Path, OperatingSystem.IsWindows() ?
                     StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
                 journal = await JournalFile.ReadAsync(path);
@@ -63,6 +67,7 @@ public partial class MainWindow
         catch (Exception error) when (IsFileProblem(error))
         {
             var message = error is JsonException ? "Проверьте, что выбран файл Автопульса в формате JSON." : error.Message;
+            Status.Text = "Журнал не открыт.";
             await JournalDialogs.ShowMessageAsync(this, "Не удалось открыть журнал", message);
         }
         finally
@@ -74,7 +79,9 @@ public partial class MainWindow
     private void OpenSession(Journal journal, string? path, bool demo = false)
     {
         ClearFilters();
-        _isDemo = demo;
+        _isDemo = demo || journal.Garage.Example;
+        ClearStudio();
+        SwitchPage(Page.Home);
         if (!demo && path is null)
             _session.StartNew(journal);
         else
@@ -124,14 +131,17 @@ public partial class MainWindow
             }
 
             var snapshot = _session.Current;
-            await JournalFile.WriteAsync(path, snapshot);
-            _isDemo = false;
+            Status.Text = "Сохраняю журнал…";
+            await Task.Run(() => JournalFile.WriteAsync(path, snapshot));
+            _isDemo = snapshot.Garage.Example;
             _session.MarkSaved(snapshot, path);
-            Status.Text = $"Сохранено в «{Path.GetFileName(path)}».";
-            return true;
+            Status.Text = _session.IsDirty ? "Пока шла запись, журнал изменился. Сохраните его ещё раз."
+                : $"Сохранено в «{Path.GetFileName(path)}».";
+            return !_session.IsDirty;
         }
         catch (Exception error) when (IsFileProblem(error))
         {
+            Status.Text = "Журнал не сохранён.";
             await JournalDialogs.ShowMessageAsync(this, "Не удалось сохранить журнал", error.Message);
             return false;
         }

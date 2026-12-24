@@ -57,6 +57,17 @@
           "--project",
           "AutoPulse/src/AutoPulse.Desktop"
         ]
+      },
+      "windows": {
+        "command": "powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-File",
+          ".vscode/dotnet-win.ps1",
+          "run",
+          "--project",
+          "AutoPulse/src/AutoPulse.Desktop"
+        ]
       }
     },
     {
@@ -73,6 +84,48 @@
         "args": [
           ".vscode/dotnet-mac.sh",
           "test",
+          "AutoPulse/AutoPulse.slnx"
+        ]
+      },
+      "windows": {
+        "command": "powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-File",
+          ".vscode/dotnet-win.ps1",
+          "test",
+          "AutoPulse/AutoPulse.slnx"
+        ]
+      }
+    },
+    {
+      "label": "Автопульс · сборка",
+      "type": "process",
+      "command": "dotnet",
+      "args": [
+        "build",
+        "AutoPulse/AutoPulse.slnx"
+      ],
+      "problemMatcher": "$msCompile",
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "osx": {
+        "command": "/bin/sh",
+        "args": [
+          ".vscode/dotnet-mac.sh",
+          "build",
+          "AutoPulse/AutoPulse.slnx"
+        ]
+      },
+      "windows": {
+        "command": "powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-File",
+          ".vscode/dotnet-win.ps1",
+          "build",
           "AutoPulse/AutoPulse.slnx"
         ]
       }

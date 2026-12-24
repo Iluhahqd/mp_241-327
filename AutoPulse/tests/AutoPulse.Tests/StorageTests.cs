@@ -19,6 +19,7 @@ public sealed class StorageTests
             await JournalFile.WriteAsync(path, changed);
 
             var restored = await JournalFile.ReadAsync(path);
+            Assert.True(restored.Garage.Example);
             Assert.Equal(changed.Car, restored.Car);
             Assert.Equal(changed.Entries.ToArray(), restored.Entries.ToArray());
             Assert.Equal(changed.Plans.ToArray(), restored.Plans.ToArray());

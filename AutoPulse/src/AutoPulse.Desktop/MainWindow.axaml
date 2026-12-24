@@ -1,23 +1,33 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:AutoPulse.Desktop"
+        xmlns:studio="using:AutoPulse.Desktop.Studio"
         x:Class="AutoPulse.Desktop.MainWindow"
         Title="Автопульс — журнал автомобиля"
-        Width="1160" Height="810" MinWidth="935" MinHeight="600"
+        Width="1240" Height="860" MinWidth="930" MinHeight="600"
         WindowStartupLocation="CenterScreen">
-  <Grid ColumnDefinitions="205,*" RowDefinitions="64,*,36">
-    <Border Grid.RowSpan="3" Background="{DynamicResource Navigation}" BorderBrush="{DynamicResource Line}"
+  <Grid Name="Shell" ColumnDefinitions="206,*" RowDefinitions="60,*,32">
+    <Border Name="Sidebar" Grid.RowSpan="3" Background="{DynamicResource Navigation}" BorderBrush="{DynamicResource Line}"
             BorderThickness="0,0,1,0">
       <Grid RowDefinitions="64,*,Auto">
         <StackPanel Orientation="Horizontal" Spacing="9" Margin="19,0" VerticalAlignment="Center">
-          <Border Width="33" Height="33" CornerRadius="10" Background="#BDF477">
-            <Path Stroke="#17251B" StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round"
+          <Border Width="33" Height="33" CornerRadius="10" Background="#5FD9FF">
+            <Path Stroke="#061927" StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round"
                   Width="22" Height="16" Stretch="Uniform" VerticalAlignment="Center" HorizontalAlignment="Center"
                   Data="M1 10 L6 10 L9 3 L13 15 L16 8 L21 8" />
           </Border>
           <TextBlock Text="Автопульс" FontSize="18" FontWeight="ExtraBold" VerticalAlignment="Center" />
         </StackPanel>
 
-        <StackPanel Grid.Row="1" Margin="14,10" Spacing="5">
+        <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Name="MenuItems" Margin="13,10" Spacing="4">
+          <Button Name="HomeNav" Classes="navigation" Click="Navigate">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.6"
+                    StrokeJoin="Round" StrokeLineCap="Round" Data="M2 12 L5 5 H19 L22 12 V19 H18 V17 H6 V19 H2 Z M2 12 H22 M5 14 H8 M16 14 H19" Stretch="Uniform" Width="18" Height="18" />
+              <TextBlock Text="Гараж" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
           <Button Name="ForecastNav" Classes="navigation" Click="ShowForecast">
             <StackPanel Orientation="Horizontal" Spacing="10">
               <Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.6"
@@ -46,12 +56,36 @@
               <TextBlock Text="Регламент" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
-        </StackPanel>
 
-        <StackPanel Grid.Row="2" Margin="14,0,14,16" Spacing="10">
-          <Border Classes="card" Padding="11,10" CornerRadius="13">
+          <Border Height="1" Margin="10,9" Background="{DynamicResource Line}" />
+          <Button Name="WorkshopNav" Classes="navigation" Click="Navigate">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.6"
+                    StrokeJoin="Round" StrokeLineCap="Round" Data="M14 5 L11 2 L8 3 L7 8 L2 13 L7 18 L12 13 L17 12 L18 9 L15 6 L13 8 L11 6 Z" Stretch="Uniform" Width="18" Height="18" />
+              <TextBlock Text="Ремонт" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Name="InspectNav" Classes="navigation" Click="Navigate">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.6"
+                    StrokeJoin="Round" StrokeLineCap="Round" Data="M17 10 A7 7 0 1 1 3 10 A7 7 0 1 1 17 10 M15 15 L21 21 M7 10 L9 12 L13 8" Stretch="Uniform" Width="18" Height="18" />
+              <TextBlock Text="Осмотры" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Name="SafetyNav" Classes="navigation" Click="Navigate">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.6"
+                    StrokeJoin="Round" StrokeLineCap="Round" Data="M11 2 H13 L23 20 H1 Z M12 8 V13 M12 16 V17" Stretch="Uniform" Width="18" Height="18" />
+              <TextBlock Text="Можно ли ехать?" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+        </ScrollViewer>
+
+        <StackPanel Name="MenuFooter" Grid.Row="2" Margin="14,0,14,16" Spacing="10">
+          <Border Name="CarBadge" Classes="card" Padding="11,10" CornerRadius="13">
             <StackPanel Spacing="4">
-              <TextBlock Name="CarLabel" FontSize="14" FontWeight="ExtraBold" TextTrimming="CharacterEllipsis" />
+              <TextBlock Name="CarLabel" FontSize="14" FontWeight="ExtraBold" TextWrapping="Wrap" />
               <TextBlock Name="MileageLabel" Classes="muted" FontSize="12" TextWrapping="Wrap" />
               <Button Click="RenameCar" Classes="flat" Padding="0,3" FontSize="12">Изменить авто</Button>
             </StackPanel>
@@ -67,7 +101,7 @@
       </Grid>
     </Border>
 
-    <Border Grid.Column="1" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="25,0">
+    <Border Name="Toolbar" Grid.Column="1" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="25,0">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
         <TextBlock Name="FileLabel" Classes="muted" VerticalAlignment="Center" FontSize="12"
                    TextTrimming="CharacterEllipsis" />
@@ -82,7 +116,49 @@
     </Border>
 
     <ScrollViewer Grid.Row="1" Grid.Column="1" Name="BodyScroll" HorizontalScrollBarVisibility="Disabled">
-      <Panel Margin="25,21,25,23" MaxWidth="1320">
+      <Panel Name="PageHost" Margin="26,18,26,22" MaxWidth="1400">
+        <StackPanel Name="HomePage" Spacing="14" IsVisible="False">
+          <Grid Name="GarageHeading" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+            <StackPanel Spacing="2">
+              <TextBlock Name="ModelLabel" Classes="title" TextWrapping="Wrap" />
+              <TextBlock Name="YearLabel" Classes="muted" FontSize="13" />
+            </StackPanel>
+            <ComboBox Grid.Column="1" Name="ModelPicker" VerticalAlignment="Center" MinWidth="228"
+                      AutomationProperties.Name="3D-модель" ToolTip.Tip="Сменить 3D-модель в гараже"/>
+            <Button Grid.Column="2" Name="Look" Classes="selected" Click="RenameCar" VerticalAlignment="Center">Настроить авто</Button>
+          </Grid>
+          <Grid Name="StudioLayout" ColumnDefinitions="*,Auto" ColumnSpacing="0">
+            <Border Name="StudioFrame" Classes="card" ClipToBounds="True">
+              <Grid RowDefinitions="Auto,*,Auto">
+                <Grid Margin="14,12,14,0" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                  <WrapPanel Name="Modes" VerticalAlignment="Center" />
+                  <Button Grid.Column="1" Name="Expand" Click="ExpandStudio" Classes="flat" ToolTip.Tip="Во весь экран · F11">
+                    <Path Stroke="{DynamicResource Text}" StrokeThickness="1.6" Data="M2 8 V2 H8 M15 2 H21 V8 M21 15 V21 H15 M8 21 H2 V15" Width="18" Height="18" Stretch="Uniform"/>
+                  </Button>
+                </Grid>
+                <Panel Grid.Row="1">
+                  <studio:CarView Name="Scene" RenderOptions.BitmapInterpolationMode="HighQuality" AutomationProperties.Name="Трёхмерная модель автомобиля" />
+                  <TextBlock Name="HoverLabel" IsHitTestVisible="False" Margin="20,8" HorizontalAlignment="Left"
+                             VerticalAlignment="Top" Classes="accentText" FontWeight="Bold"/>
+                </Panel>
+                <Grid Grid.Row="2" Margin="14,0,14,12" ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                  <WrapPanel Name="Angles" />
+                  <Button Grid.Column="1" Name="CameraReset" VerticalAlignment="Center" Classes="flat" Click="ResetCamera" ToolTip.Tip="Вернуть камеру и закрыть панели">Сброс</Button>
+                </Grid>
+              </Grid>
+            </Border>
+            <ScrollViewer Grid.Column="1" Name="PartDrawer" Width="300" Margin="12,0,0,0" IsVisible="False" HorizontalScrollBarVisibility="Disabled">
+              <Border Classes="card" Padding="15">
+                <StackPanel Name="PartContent" Spacing="9" />
+              </Border>
+            </ScrollViewer>
+          </Grid>
+          <StackPanel Name="HomeInfo" Spacing="13">
+            <WrapPanel Name="PaintBar"/>
+            <StackPanel Name="Summary" Spacing="12"/>
+          </StackPanel>
+        </StackPanel>
+        <StackPanel Name="ToolsPage" IsVisible="False" Spacing="15"/>
         <StackPanel Name="ForecastPage" Spacing="16">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
             <StackPanel Spacing="5">
@@ -102,19 +178,19 @@
             <Border CornerRadius="19" Padding="19,16" ClipToBounds="True">
               <Border.Background>
                 <LinearGradientBrush StartPoint="0%,100%" EndPoint="100%,0%">
-                  <GradientStop Color="#27452E" Offset="0" />
-                  <GradientStop Color="#324F39" Offset="0.62" />
-                  <GradientStop Color="#49683A" Offset="1" />
+                  <GradientStop Color="#142942" Offset="0" />
+                  <GradientStop Color="#16415F" Offset="0.62" />
+                  <GradientStop Color="#14628A" Offset="1" />
                 </LinearGradientBrush>
               </Border.Background>
               <Grid RowDefinitions="Auto,Auto,Auto,*,Auto,Auto">
-                <TextBlock Text="Резерв на обслуживание" Foreground="#D5ECCC" FontSize="14" FontWeight="Bold" />
-                <TextBlock Grid.Row="1" Name="ReserveLabel" Foreground="#F3FFDE" FontWeight="ExtraBold"
-                           FontSize="37" TextTrimming="CharacterEllipsis" />
-                <TextBlock Grid.Row="2" Name="ReserveDetail" Foreground="#E2F3D7" TextWrapping="Wrap" />
-                <TextBlock Grid.Row="4" Name="ReserveDifference" Foreground="#D5ECCC" FontSize="12"
+                <TextBlock Text="Резерв на обслуживание" Foreground="#BCDCF2" FontSize="14" FontWeight="Bold" />
+                <TextBlock Grid.Row="1" Name="ReserveLabel" Foreground="#F4FAFF" FontWeight="ExtraBold"
+                           FontSize="33" TextWrapping="Wrap" />
+                <TextBlock Grid.Row="2" Name="ReserveDetail" Foreground="#DDEEFF" TextWrapping="Wrap" />
+                <TextBlock Grid.Row="4" Name="ReserveDifference" Foreground="#BCDCF2" FontSize="12"
                            TextWrapping="Wrap" Margin="0,13,0,0" />
-                <Button Grid.Row="5" Classes="flat" Foreground="#E9FFD8" FontSize="13"
+                <Button Grid.Row="5" Classes="flat" Foreground="#DAF4FF" FontSize="13"
                         Padding="0,4" Margin="0,6,0,0" Click="ExplainForecast">Как рассчитан прогноз?</Button>
               </Grid>
             </Border>
@@ -165,6 +241,17 @@
             </Border>
           </Grid>
           <TextBlock Classes="muted" Name="ReportHint" TextWrapping="Wrap"/>
+          <Border Name="ChartBox" Classes="card" Padding="18,15" IsVisible="False">
+            <StackPanel Spacing="10">
+              <TextBlock Text="Расходы нарастающим итогом" Classes="section"/>
+              <local:SpendingChart Name="Trend" Height="115"/>
+              <Grid ColumnDefinitions="*,*,*">
+                <TextBlock Name="FromDate" Classes="muted" FontSize="12"/>
+                <TextBlock Grid.Column="1" Name="TrendHint" HorizontalAlignment="Center" Classes="accentText" FontSize="12"/>
+                <TextBlock Grid.Column="2" Name="ThroughDate" Classes="muted" HorizontalAlignment="Right" FontSize="12"/>
+              </Grid>
+            </StackPanel>
+          </Border>
           <Border Classes="card" Padding="18,16">
             <StackPanel Spacing="10">
               <TextBlock Text="По категориям" Classes="section"/>
@@ -214,7 +301,7 @@
       </Panel>
     </ScrollViewer>
 
-    <Border Grid.Row="2" Grid.Column="1" Background="{DynamicResource Navigation}"
+    <Border Name="Foot" Grid.Row="2" Grid.Column="1" Background="{DynamicResource Navigation}"
             BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="24,0">
       <TextBlock Name="Status" Classes="muted" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
     </Border>

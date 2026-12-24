@@ -28,9 +28,9 @@ public partial class MainWindow : Window
     private bool _confirmingClose;
     private bool _allowClose;
     private int _entryPage;
-    private Page _page = Page.Forecast;
+    private Page _page = Page.Home;
 
-    private enum Page { Forecast, Journal, Expenses, Plans }
+    private enum Page { Home, Forecast, Journal, Expenses, Plans, Workshop, Inspect, Safety }
 
     public MainWindow() : this(Preferences.Load(), preferences => preferences.SaveAsync())
     {
@@ -53,8 +53,9 @@ public partial class MainWindow : Window
         JournalPeriod.SelectedIndex = ReportPeriod.SelectedIndex = 0;
 
         SetTheme();
-        SwitchPage(Page.Forecast);
-        Status.Text = "Для своего автомобиля нажмите «Новый». Открыть пример снова можно в левом меню.";
+        SetUpStudio();
+        SwitchPage(Page.Home);
+        Status.Text = "Мышь — вращение   ·   Колесо — масштаб   ·   Правая кнопка — сдвиг   ·   F11 — во весь экран";
         AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Tunnel);
         Closing += OnClosing;
         _ready = true;
@@ -62,7 +63,14 @@ public partial class MainWindow : Window
 
     private void SwitchPage(Page page)
     {
+        if (_fullScreen && page != Page.Home) SetFullScreen(false);
         _page = page;
+        HomePage.IsVisible = page == Page.Home;
+        ToolsPage.IsVisible = page is Page.Workshop or Page.Inspect or Page.Safety;
+        HomeNav.Classes.Set("selected", HomePage.IsVisible && _inspectionId is null);
+        WorkshopNav.Classes.Set("selected", page == Page.Workshop);
+        InspectNav.Classes.Set("selected", page == Page.Inspect || page == Page.Home && _inspectionId is not null);
+        SafetyNav.Classes.Set("selected", page == Page.Safety);
         ForecastPage.IsVisible = page == Page.Forecast;
         JournalPage.IsVisible = page == Page.Journal;
         ExpensesPage.IsVisible = page == Page.Expenses;
@@ -84,11 +92,24 @@ public partial class MainWindow : Window
             : "Пробег пока не указан";
 
         var name = _session.Path is { } path ? Path.GetFileName(path) : _isDemo ? "Демонстрационный журнал" : "Новый автожурнал";
+        if (_isDemo && _session.Path != null) name += " · Демо";
         FileLabel.Text = _session.IsDirty ? $"{name} · изменён" : name;
         Title = _session.IsDirty ? "Автопульс — журнал автомобиля *" : "Автопульс — журнал автомобиля";
 
         switch (_page)
         {
+            case Page.Home:
+                RenderHome(journal);
+                break;
+            case Page.Workshop:
+                RenderWorkshop(journal);
+                break;
+            case Page.Inspect:
+                RenderInspections(journal);
+                break;
+            case Page.Safety:
+                RenderSafety();
+                break;
             case Page.Forecast:
                 RenderForecast(journal);
                 break;
@@ -123,6 +144,7 @@ public partial class MainWindow : Window
 
         _preferences = _preferences with { Light = ThemeBox.SelectedIndex == 1 };
         SetTheme();
+        RefreshPage();
         await SavePreferencesAsync();
     }
 
@@ -167,16 +189,16 @@ public partial class MainWindow : Window
             return;
 
         OpenSession(DemoJournal.Create(Today), null, demo: true);
-        SwitchPage(Page.Forecast);
+        SwitchPage(Page.Home);
         Status.Text = "Открыт пример. Сравните три сценария поездок.";
     }
 
     private async void RenameCar(object? sender, RoutedEventArgs args)
     {
-        if (await JournalDialogs.EditCarAsync(this, _session.Current) is { } journal && journal.Car != _session.Current.Car)
+        if (await JournalDialogs.EditCarAsync(this, _session.Current) is { } journal && (journal.Car != _session.Current.Car || journal.Garage != _session.Current.Garage))
         {
             _session.Change(journal);
-            Status.Text = "Название автомобиля сохранено в текущем журнале.";
+            Status.Text = "Настройки автомобиля сохранены в текущем журнале.";
         }
     }
 
@@ -244,6 +266,12 @@ public partial class MainWindow : Window
 
     private async void OnShortcut(object? sender, KeyEventArgs args)
     {
+        if (_page == Page.Home && (args.Key == Key.F11 || args.Key == Key.Escape && _fullScreen))
+        {
+            SetFullScreen(!_fullScreen);
+            args.Handled = true;
+            return;
+        }
         var ctrl = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
         Func<Task>? execute = (args.Key, args.KeyModifiers) switch
         {

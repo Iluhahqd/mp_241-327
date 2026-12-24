@@ -146,7 +146,7 @@ public partial class MainWindow
         PlansRows.Children.Clear();
         foreach (var plan in journal.Plans)
         {
-            var detail = Detail(plan.Title,
+            var detail = Detail(plan.Part is null ? plan.Title : plan.Title + " · " + Parts.Get(plan.Part).Name,
                 $"Каждые {Labels.Period(plan)} · последнее: {Labels.Date(plan.LastDate)} / {Labels.Distance(plan.LastOdometer)}");
             var budget = Text(Labels.Money(plan.Budget), "muted");
             budget.HorizontalAlignment = HorizontalAlignment.Right;
@@ -203,7 +203,7 @@ public partial class MainWindow
         var text = new TextBlock
         {
             Text = value, FontSize = size, VerticalAlignment = VerticalAlignment.Center,
-            TextTrimming = TextTrimming.CharacterEllipsis
+            TextWrapping = TextWrapping.Wrap
         };
         if (style.Length > 0)
             text.Classes.Add(style);

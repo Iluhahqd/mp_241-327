@@ -1,0 +1,60 @@
+name: AutoPulse macOS
+on:
+  push:
+    branches: [autopulse-studio, main]
+    paths:
+      - 'AutoPulse/src/**'
+      - 'AutoPulse/tests/**'
+      - 'AutoPulse/tools/macos/**'
+      - 'AutoPulse/Run.command'
+      - 'AutoPulse/*.props'
+      - 'AutoPulse/global.json'
+      - 'AutoPulse/*.slnx'
+      - 'AutoPulse/MODELS.md'
+      - '.vscode/dotnet-mac.sh'
+      - '.github/workflows/autopulse-macos.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: ${{ matrix.runner }} / ${{ matrix.rid }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-26
+            rid: osx-arm64
+          - runner: macos-15-intel
+            rid: osx-x64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Test AutoPulse
+        run: |
+          test -x AutoPulse/Run.command
+          /bin/sh -n AutoPulse/Run.command
+          /bin/sh .vscode/dotnet-mac.sh test AutoPulse/AutoPulse.slnx -c Release
+      - name: Build app and verify signature
+        run: AutoPulse/tools/macos/package.sh ${{ matrix.rid }}
+      - name: Open the packaged app and check the main window
+        run: |
+          dest=$(mktemp -d "$RUNNER_TEMP/AutoPulse test.XXXXXXXX")
+          ditto -x -k "AutoPulse/bin/macos/AutoPulse-${{ matrix.rid }}.zip" "$dest"
+          codesign --verify --deep --strict "$dest/AutoPulse.app"
+          open -n "$dest/AutoPulse.app"
+          xcrun swift AutoPulse/tools/macos/check-window.swift "$dest/AutoPulse.app"
+      - uses: actions/upload-artifact@v7
+        with:
+          path: AutoPulse/bin/macos/AutoPulse-${{ matrix.rid }}.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 30

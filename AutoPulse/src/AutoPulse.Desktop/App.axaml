@@ -5,28 +5,28 @@
     <ResourceDictionary>
       <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Dark">
-          <SolidColorBrush x:Key="Background">#111816</SolidColorBrush>
-          <SolidColorBrush x:Key="Navigation">#17201D</SolidColorBrush>
-          <SolidColorBrush x:Key="Panel">#1B2521</SolidColorBrush>
-          <SolidColorBrush x:Key="Line">#303E37</SolidColorBrush>
-          <SolidColorBrush x:Key="Text">#F3F9F4</SolidColorBrush>
-          <SolidColorBrush x:Key="Muted">#A6B7AC</SolidColorBrush>
-          <SolidColorBrush x:Key="Accent">#BDF477</SolidColorBrush>
-          <SolidColorBrush x:Key="Selected">#304330</SolidColorBrush>
-          <SolidColorBrush x:Key="Track">#34453B</SolidColorBrush>
-          <SolidColorBrush x:Key="Overdue">#FFAF88</SolidColorBrush>
+          <SolidColorBrush x:Key="Background">#0B1019</SolidColorBrush>
+          <SolidColorBrush x:Key="Navigation">#0F1622</SolidColorBrush>
+          <SolidColorBrush x:Key="Panel">#141E2C</SolidColorBrush>
+          <SolidColorBrush x:Key="Line">#253446</SolidColorBrush>
+          <SolidColorBrush x:Key="Text">#F3F7FC</SolidColorBrush>
+          <SolidColorBrush x:Key="Muted">#9CAFC6</SolidColorBrush>
+          <SolidColorBrush x:Key="Accent">#5FD9FF</SolidColorBrush>
+          <SolidColorBrush x:Key="Selected">#173348</SolidColorBrush>
+          <SolidColorBrush x:Key="Track">#29394C</SolidColorBrush>
+          <SolidColorBrush x:Key="Overdue">#FF9979</SolidColorBrush>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
-          <SolidColorBrush x:Key="Background">#F4F7F2</SolidColorBrush>
-          <SolidColorBrush x:Key="Navigation">#E8F0E5</SolidColorBrush>
+          <SolidColorBrush x:Key="Background">#EDF2F8</SolidColorBrush>
+          <SolidColorBrush x:Key="Navigation">#F7FAFE</SolidColorBrush>
           <SolidColorBrush x:Key="Panel">#FFFFFF</SolidColorBrush>
-          <SolidColorBrush x:Key="Line">#D6E2D6</SolidColorBrush>
-          <SolidColorBrush x:Key="Text">#17241B</SolidColorBrush>
-          <SolidColorBrush x:Key="Muted">#52665A</SolidColorBrush>
-          <SolidColorBrush x:Key="Accent">#2A6526</SolidColorBrush>
-          <SolidColorBrush x:Key="Selected">#DBEDD4</SolidColorBrush>
-          <SolidColorBrush x:Key="Track">#DBE6D9</SolidColorBrush>
-          <SolidColorBrush x:Key="Overdue">#A64724</SolidColorBrush>
+          <SolidColorBrush x:Key="Line">#D6E0EC</SolidColorBrush>
+          <SolidColorBrush x:Key="Text">#111D31</SolidColorBrush>
+          <SolidColorBrush x:Key="Muted">#51657C</SolidColorBrush>
+          <SolidColorBrush x:Key="Accent">#006D94</SolidColorBrush>
+          <SolidColorBrush x:Key="Selected">#D5F2FF</SolidColorBrush>
+          <SolidColorBrush x:Key="Track">#DCE7F4</SolidColorBrush>
+          <SolidColorBrush x:Key="Overdue">#AC3C21</SolidColorBrush>
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
       <FontFamily x:Key="AppFont">avares://AutoPulse.Desktop/Assets#Manrope</FontFamily>
@@ -36,8 +36,8 @@
   <Application.Styles>
     <FluentTheme>
       <FluentTheme.Palettes>
-        <ColorPaletteResources x:Key="Dark" Accent="#BDF477" />
-        <ColorPaletteResources x:Key="Light" Accent="#2A6526" />
+        <ColorPaletteResources x:Key="Dark" Accent="#5FD9FF" />
+        <ColorPaletteResources x:Key="Light" Accent="#006D94" />
       </FluentTheme.Palettes>
     </FluentTheme>
     <Style Selector="Window">
@@ -49,7 +49,7 @@
       <Setter Property="Background" Value="{DynamicResource Panel}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
       <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="20" />
+      <Setter Property="CornerRadius" Value="15" />
     </Style>
     <Style Selector="Border.dataRow">
       <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
@@ -57,7 +57,7 @@
       <Setter Property="Padding" Value="3,10" />
     </Style>
     <Style Selector="TextBlock.title">
-      <Setter Property="FontSize" Value="32" />
+      <Setter Property="FontSize" Value="29" />
       <Setter Property="FontWeight" Value="ExtraBold" />
     </Style>
     <Style Selector="TextBlock.section">
@@ -74,10 +74,13 @@
     <Style Selector="TextBlock.overdue">
       <Setter Property="Foreground" Value="{DynamicResource Overdue}" />
     </Style>
+    <Style Selector="TextBlock.title, TextBlock.section">
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
     <Style Selector="Button">
       <Setter Property="CornerRadius" Value="9" />
       <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="Padding" Value="12,7" />
+      <Setter Property="Padding" Value="11,7" />
     </Style>
     <Style Selector="Button.flat, Button.navigation, Button.scenario">
       <Setter Property="Background" Value="Transparent" />
@@ -88,21 +91,32 @@
       <Setter Property="HorizontalAlignment" Value="Stretch" />
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     </Style>
+    <Style Selector="Button.navigation">
+      <Setter Property="Padding" Value="10,9" />
+      <Setter Property="FontSize" Value="13" />
+    </Style>
+    <Style Selector="Button:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Track}" />
+    </Style>
+    <Style Selector="Button:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Selected}" />
+      <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+    </Style>
     <Style Selector="Button.selected">
       <Setter Property="Background" Value="{DynamicResource Selected}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Selected}" />
       <Setter Property="Foreground" Value="{DynamicResource Accent}" />
     </Style>
     <Style Selector="Button.primary">
-      <Setter Property="Background" Value="#BDF477" />
-      <Setter Property="BorderBrush" Value="#BDF477" />
-      <Setter Property="Foreground" Value="#17251B" />
+      <Setter Property="Background" Value="#5FD9FF" />
+      <Setter Property="BorderBrush" Value="#5FD9FF" />
+      <Setter Property="Foreground" Value="#061927" />
       <Setter Property="FontWeight" Value="ExtraBold" />
     </Style>
     <Style Selector="Button.primary:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="#D3FFA3" />
-      <Setter Property="BorderBrush" Value="#D3FFA3" />
-      <Setter Property="Foreground" Value="#17251B" />
+      <Setter Property="Background" Value="#93E7FF" />
+      <Setter Property="BorderBrush" Value="#93E7FF" />
+      <Setter Property="Foreground" Value="#061927" />
     </Style>
     <Style Selector="TextBox, ComboBox">
       <Setter Property="CornerRadius" Value="8" />

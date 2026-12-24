@@ -11,15 +11,25 @@ namespace AutoPulse.Desktop;
 
 internal enum SaveDecision { Cancel, Discard, Save }
 
-internal static class JournalDialogs
+internal static partial class JournalDialogs
 {
     private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
     public static Task<Journal?> EditCarAsync(Window owner, Journal? journal)
     {
         var name = Field("Автомобиль", journal?.Car ?? "", "Например, Kia Rio");
-        return ShowFormAsync(owner, journal is null ? "Новый автожурнал" : "Название автомобиля",
-            [("Марка и модель", name)], () => journal is null ? Journal.Empty(Value(name)) : journal.WithCar(Value(name)));
+        var garage = journal?.Garage ?? new Garage();
+        var year = Field("Год", Number(garage.Year), "Необязательно");
+        var body = Choice(Bodies, (int)garage.Body);
+        var paint = Field("Кузов", garage.Paint, "#RRGGBB");
+        var rims = Field("Диски", garage.Rims, "#RRGGBB");
+        return ShowFormAsync(owner, journal is null ? "Новый автожурнал" : "Настроить авто",
+            [("Марка и модель", name), ("Год выпуска", year), ("3D-модель", body), ("Кузов · HEX", paint), ("Диски · HEX", rims)],
+            () => (journal ?? Journal.Empty(Value(name))).WithCar(Value(name)).WithGarage(garage with
+            {
+                Year = ReadOptional(year, "Год выпуска"), Body = (BodyStyle)body.SelectedIndex,
+                Paint = Value(paint), Rims = Value(rims)
+            }));
     }
 
     public static Task<Journal?> EditEntryAsync(Window owner, Journal journal, DateOnly today,
@@ -41,13 +51,16 @@ internal static class JournalDialogs
         };
         AutomationProperties.SetName(category, "Категория");
 
+        var part = PartChoice(original?.Part ?? complete?.Part);
+        if (original is not null && journal.Garage.Repairs.Any(r => r.EntryId == original.Id))
+            category.IsEnabled = part.IsEnabled = false;
         var heading = complete is not null ? "Завершить работу" : original is null ? "Новая запись" : "Изменить запись";
         return ShowFormAsync(owner, heading,
-            [("Описание", title), ("Категория", category), ("Дата, ДД.ММ.ГГГГ", date), ("Пробег, км", odo), ("Сумма, ₽", money)],
+            [("Описание", title), ("Категория", category), ("Деталь", part), ("Дата, ДД.ММ.ГГГГ", date), ("Пробег, км", odo), ("Сумма, ₽", money)],
             () =>
             {
                 var entry = new JournalEntry(original?.Id ?? Guid.NewGuid(), ReadDate(date, today),
-                    ReadInteger(odo, "Пробег"), (JournalCategory)category.SelectedIndex, Value(title).Trim(), ReadAmount(money));
+                    ReadInteger(odo, "Пробег"), (JournalCategory)category.SelectedIndex, Value(title).Trim(), ReadAmount(money), PartKey(part));
                 return complete is null ? journal.Put(entry) : journal.Complete(complete.Id, entry);
             });
     }
@@ -62,8 +75,9 @@ internal static class JournalDialogs
         var km = Field("Интервал в километрах", Number(original?.IntervalKm), "Необязательно");
         var money = Field("Бюджет", (original?.Budget ?? 0).ToString(Invariant), "Рубли");
 
+        var part = PartChoice(original?.Part);
         return ShowFormAsync(owner, original is null ? "Новая работа" : "Изменить работу",
-            [("Работа", title), ("Последняя дата", date), ("Пробег тогда, км", odo),
+            [("Работа", title), ("Деталь", part), ("Последняя дата", date), ("Пробег тогда, км", odo),
              ("Интервал, дней", days), ("Интервал, км", km), ("Бюджет, ₽", money)],
             () =>
             {
@@ -73,7 +87,7 @@ internal static class JournalDialogs
                     ? original.LastEntryId : null;
                 return journal.Put(new MaintenancePlan(original?.Id ?? Guid.NewGuid(), Value(title).Trim(), recorded,
                     odometer, ReadOptional(days, "Интервал в днях"), ReadOptional(km, "Интервал в км"),
-                    ReadAmount(money), linkedEntry));
+                    ReadAmount(money), linkedEntry, PartKey(part)));
             });
     }
 
@@ -138,11 +152,19 @@ internal static class JournalDialogs
             {
                 Heading("Начало работы"),
                 Paragraph("Выберите «Новый» и назовите автомобиль. Через «+ Запись» внесите расходы с пробегом. Для отдельного показания одометра укажите сумму 0 ₽. В разделе «Расходы» нажмите на категорию, чтобы увидеть её записи."),
+                Heading("Гараж и детали"),
+                Paragraph("Тяните мышью, чтобы вращать машину. Колесо меняет масштаб, правая кнопка или Shift и перетаскивание сдвигают камеру. F11 открывает студию во весь экран, Esc возвращает в окно. Сброс закрывает панели и возвращает камеру."),
+                Paragraph("Выберите деталь на модели или в списке. В карточке можно открыть дверь, капот или багажник, найти запчасть и отметить повреждение. Обводка показывает границы детали под курсором. Сменить 3D-модель можно над машиной. Для поиска используются марка, модель и год из журнала. Настройте их в гараже."),
+                Heading("Ремонт и осмотры"),
+                Paragraph("На каждое повреждение создаётся работа. Сравните цены в разделе «Ремонт». В расходы попадёт только фактическая сумма после завершения. Удаление связанной записи вернёт работу в смету. Снимки сохраняются в JSON вместе с журналом."),
+                Paragraph("В «Осмотрах» создайте отдельную машину, выберите участок и внесите результат замера. Смета осмотра не меняет расходы вашей машины. PDF можно получить в разделе отчёта. Опрос «Можно ли ехать?» проходите только на безопасной стоянке. Он не заменяет диагностику."),
                 Heading("Как читать прогноз"),
                 Paragraph("Темп по журналу — разница пробега между первой и последней датами в пределах 90 дней от последней записи. Сценарии меняют будущий темп на −40% или +40%. Дату с пометкой «по пробегу» считайте оценкой."),
                 Paragraph("В резерв входит ближайшее выполнение каждой работы, срок которой попадает в выбранный горизонт, включая работы с прошедшим сроком. Чтобы перенести следующую дату, отметьте работу выполненной в регламенте."),
                 Heading("Горячие клавиши"),
                 Paragraph($"F1 — справка\n{modifier}+N — новый журнал\n{modifier}+O — открыть\n{modifier}+S — сохранить\n{modifier}+Shift+S — сохранить как\n{modifier}+E — новая запись"),
+                Heading("Авторы 3D-моделей"),
+                Paragraph("Toyota Land Cruiser 200 — THNMOOB и 506609. Tesla Model 3 — Ameer Studio. Honda e — Xlay3D. Модели адаптированы для гаража по CC BY 4.0. Ссылки на оригиналы и описание изменений есть в AutoPulse/MODELS.md."),
                 Heading("Командная строка"),
                 cli,
                 Paragraph("Из репозитория используйте dotnet run --project src/AutoPulse.Cli -- перед параметрами команды."),
@@ -161,7 +183,7 @@ internal static class JournalDialogs
         foreach (var (label, field) in fields)
         {
             var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("153,*"), ColumnSpacing = 10 };
-            grid.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, Classes = { "muted" } });
+            grid.Children.Add(new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Classes = { "muted" } });
             Grid.SetColumn(field, 1);
             grid.Children.Add(field);
             panel.Children.Add(grid);
@@ -187,7 +209,9 @@ internal static class JournalDialogs
         }, primary: true);
         save.IsDefault = true;
         panel.Children.Add(Buttons(Action("Отмена", () => window.Close()), save));
-        window.Content = panel;
+        window.Content = fields.Length > 6
+            ? new ScrollViewer { Content = panel, MaxHeight = Math.Min(650, Math.Max(400, owner.Bounds.Height - 115)) }
+            : panel;
         return window.ShowDialog<Journal?>(owner);
     }
 
