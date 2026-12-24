@@ -31,8 +31,25 @@ public static class GradientImage
         string executable = OperatingSystem.IsWindows() ? "ffmpeg.exe" : "ffmpeg";
         var paths = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator)
             .Concat([AppContext.BaseDirectory, "/opt/homebrew/bin", "/usr/local/bin"]);
-        return paths.Where(Path.IsPathFullyQualified).Select(p => Path.Combine(p, executable))
+        var installed = paths.Where(Path.IsPathFullyQualified).Select(p => Path.Combine(p, executable))
             .Prepend(Environment.GetEnvironmentVariable("SPEKTR_FFMPEG")).FirstOrDefault(File.Exists);
+        if (installed != null || !OperatingSystem.IsWindows()) return installed;
+
+        // Пакет imageio-ffmpeg хранит версионный исполняемый файл вне PATH.
+        var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Programs", "Python");
+        try
+        {
+            if (Directory.Exists(root))
+                foreach (var python in Directory.EnumerateDirectories(root, "Python3*"))
+                {
+                    var folder = Path.Combine(python, "Lib", "site-packages", "imageio_ffmpeg", "binaries");
+                    if (Directory.Exists(folder) && Directory.EnumerateFiles(folder, "ffmpeg-win-*.exe").FirstOrDefault() is { } path)
+                        return path;
+                }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        return null;
     }
 
     public static Task SaveAsync(string path, Gradient gradient, ExportOptions options,

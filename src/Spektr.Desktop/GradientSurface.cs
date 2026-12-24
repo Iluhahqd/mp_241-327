@@ -39,6 +39,7 @@ public sealed class GradientSurface : Control
     private bool _moved;
     private Point _anchor;
     private double _factor;
+    internal bool Adjusting { get; set; }
     private static readonly IBrush Light = Brush.Parse("#FAFAFC"), Grey = Brush.Parse("#D8DAE2");
     private static readonly Pen Guide = new(Brush.Parse("#E6FFFFFF"), 1.4);
     private static readonly Pen Outline = new(Brush.Parse("#660E1020"), 3);
@@ -106,7 +107,7 @@ public sealed class GradientSurface : Control
     {
         // При воспроизведении пропускаем опоздавшие кадры, а не накапливаем их в очереди.
         if (Playing && _pending != null && _request?.Gradient == Gradient) return;
-        double budget = Playing || _drag != null ? 190000 : 1400000;
+        double budget = Playing || Adjusting || _drag != null ? 190000 : 1400000;
         double ratio = Math.Min(1.4, Math.Sqrt(budget / (size.Width * size.Height)));
         int w = Math.Max(1, (int)(size.Width * ratio)), h = Math.Max(1, (int)(size.Height * ratio));
         var request = (Gradient, w, h, Time);

@@ -83,7 +83,21 @@ internal sealed class NodeField
             color += w * _colors[i];
             total += w;
         }
-        return color / Math.Max(total, 1e-30f);
+        if (total >= 1e-20f) return color / total;
+
+        // Если все узлы в дальнем углу, exp может округлиться до нуля.
+        // Общий множитель сокращается в дроби. Ближайшему узлу даём вес 1.
+        float nearest = float.PositiveInfinity;
+        foreach (var p in _points) nearest = Math.Min(nearest, Vector2.DistanceSquared(p, point));
+        color = default;
+        total = 0;
+        for (int i = 0; i < _points.Count; i++)
+        {
+            float w = MathF.Exp(-_spread * (Vector2.DistanceSquared(_points[i], point) - nearest));
+            color += w * _colors[i];
+            total += w;
+        }
+        return color / total;
     }
 
     public int At(Vector2 point)

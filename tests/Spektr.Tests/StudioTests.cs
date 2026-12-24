@@ -49,6 +49,9 @@ public sealed class StudioTests : IDisposable
             new(new(0, 255, 0), 100, .5, .75)], new(GradientKind.Mesh));
         var field = new GradientFrame(mesh, 100, 100, 0);
         Assert.Equal(b.Argb, field.At(25, 25));
+        var far = new Gradient(0, [new(b, 0, 0, 0), new(b, 100, .02, .02)], new(GradientKind.Multiple, Blending: 0));
+        Assert.Equal(b.Argb, new GradientFrame(far, 300, 300, 0).At(299, 299));
+        Assert.Equal("#FFFFFF", new ColorSample(a).OnWhite.Hex);
         int middle = field.At(50, 25);
         Assert.InRange(middle & 255, 126, 129);
         Assert.InRange(middle >> 16 & 255, 126, 129);

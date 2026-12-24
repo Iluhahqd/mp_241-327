@@ -102,11 +102,12 @@ public partial class MainWindow : Window
         var position = (int)Probe.Value;
         var sample = new ColorSample(_session.Current.ColorAt(position));
         SamplePosition.Text = $"{position}%";
-        SampleSwatch.Background = new SolidColorBrush(ToAvaloniaColor(sample.Color));
+        SampleSwatch.Background = new SolidColorBrush(ToAvaloniaColor(sample.OnWhite));
         SampleLetters.Foreground = sample.PreferBlack ? Brushes.Black : Brushes.White;
         CopySample.Content = $"{sample.Color.Hex}  ·  Копировать";
         var textColor = sample.PreferBlack ? "Чёрный" : "Белый";
-        SampleContrast.Text = $"{textColor} текст · {sample.BestContrast:F2}:1";
+        SampleContrast.Text = $"{textColor} текст · {sample.BestContrast:F2}:1" +
+            (sample.Color.Alpha < 255 ? " на белом" : "");
         ToolTip.SetTip(SampleSwatch, $"RGB ({sample.Color.Red}, {sample.Color.Green}, {sample.Color.Blue})");
     }
 

@@ -3,7 +3,22 @@ namespace Spektr.Core;
 // Относительная яркость фона и контраст чёрного и белого текста по WCAG 2.
 public sealed record ColorSample(RgbColor Color)
 {
-    public double Luminance => 0.2126 * Linear(Color.Red) + 0.7152 * Linear(Color.Green) + 0.0722 * Linear(Color.Blue);
+    public RgbColor OnWhite
+    {
+        get
+        {
+            var rgb = GradientRenderer.OnWhite(Color.Argb);
+            return new((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
+        }
+    }
+    public double Luminance
+    {
+        get
+        {
+            var c = OnWhite;
+            return 0.2126 * Linear(c.Red) + 0.7152 * Linear(c.Green) + 0.0722 * Linear(c.Blue);
+        }
+    }
     public double BlackContrast => (Luminance + 0.05) / 0.05;
     public double WhiteContrast => 1.05 / (Luminance + 0.05);
     public bool PreferBlack => BlackContrast >= WhiteContrast;

@@ -119,6 +119,17 @@ public partial class MainWindow
                 if (changeRows) RebuildRows();
             };
         }
+        Inspector.AddHandler(PointerPressedEvent, (_, _) =>
+        {
+            CanvasGradient.Adjusting = PhoneGradient.Adjusting = true;
+        }, RoutingStrategies.Tunnel);
+        AddHandler(PointerReleasedEvent, (_, _) =>
+        {
+            if (!CanvasGradient.Adjusting) return;
+            CanvasGradient.Adjusting = PhoneGradient.Adjusting = false;
+            CanvasGradient.InvalidateVisual();
+            PhoneGradient.InvalidateVisual();
+        }, RoutingStrategies.Tunnel);
         InitGallery();
         InitPlayback();
         InitSettings();

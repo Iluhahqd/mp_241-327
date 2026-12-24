@@ -52,7 +52,7 @@ internal static partial class Dialogs
     public static Task<RgbColor[]?> ColorAsync(Window owner, RgbColor value, CollectionData library)
     {
         var body = new StackPanel { Spacing = 10 };
-        var dialog = Panel(owner, "Цвет точки", 460, 810, body);
+        var dialog = Panel(owner, "Цвет точки", 460, library.Recent.Count + library.Colors.Count > 0 ? 796 : 678, body);
         var view = new ColorPlane();
         var hex = Field(value.Hex, 106);
         var preview = new Border { Width = 39, Height = 32, CornerRadius = new(7) };
