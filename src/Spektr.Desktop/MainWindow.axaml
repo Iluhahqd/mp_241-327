@@ -1,62 +1,71 @@
-<Window xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:local="using:Spektr.Desktop"
-        x:Class="Spektr.Desktop.MainWindow"
-        Title="Спектр — студия градиентов"
-        Width="1140" Height="810" MinWidth="860" MinHeight="590"
-        WindowStartupLocation="CenterScreen">
-  <Grid RowDefinitions="64,*,34">
-    <Border Background="{DynamicResource SpektrPanel}" BorderBrush="{DynamicResource SpektrLine}"
-            BorderThickness="0,0,0,1" Padding="26,0">
-      <Grid ColumnDefinitions="*,Auto">
-        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-          <Border Width="34" Height="34" CornerRadius="10" Background="#6338D5">
-            <Path Fill="White" Width="18" Height="17" Stretch="Uniform"
-                  HorizontalAlignment="Center" VerticalAlignment="Center"
-                  Data="M1 8 L7 2 L10 5 L4 11 Z M4 14 L15 3 L18 6 L7 17 Z M11 16 L17 10 L20 13 L14 19 Z" />
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:Spektr.Desktop" x:Class="Spektr.Desktop.MainWindow"
+        Title="Спектр" Width="1360" Height="880" MinWidth="340" MinHeight="530"
+        WindowStartupLocation="CenterScreen" FontSize="13">
+  <Grid RowDefinitions="Auto,*,Auto,Auto">
+    <Border Name="Header" Background="{DynamicResource SpektrPanel}" BorderBrush="{DynamicResource SpektrLine}" BorderThickness="0,0,0,1" Padding="14,11">
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="10">
+          <Border Width="32" Height="32" CornerRadius="10">
+            <Border.Background>
+              <LinearGradientBrush StartPoint="0%,100%" EndPoint="100%,0%">
+                <GradientStop Offset="0" Color="#544AEC"/><GradientStop Offset="0.53" Color="#C146ED"/><GradientStop Offset="1" Color="#FFB06A"/>
+              </LinearGradientBrush>
+            </Border.Background>
+            <Path Data="M7 4 L7 20 M12 1 L12 17 M17 5 L17 13" Stroke="White" StrokeThickness="2.4"
+                  StrokeLineCap="Round" Width="24" Height="22" VerticalAlignment="Center" HorizontalAlignment="Center"/>
           </Border>
-          <TextBlock Text="Спектр." FontWeight="ExtraBold" FontSize="22" VerticalAlignment="Center" />
+          <TextBlock Name="Brand" Text="Спектр" FontSize="20" FontWeight="ExtraBold" VerticalAlignment="Center"/>
+          <Border Name="FileInfo" BorderBrush="{DynamicResource SpektrLine}" BorderThickness="1,0,0,0" Padding="15,4" Margin="10,0,0,0">
+            <TextBlock Name="FileLabel" MaxWidth="194" TextTrimming="CharacterEllipsis" Classes="muted"/>
+          </Border>
         </StackPanel>
-        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
-          <Button Classes="flat" Name="OpenButton" Click="OpenClicked" ToolTip.Tip="Ctrl+O">Открыть</Button>
-          <Button Classes="flat" Name="SaveButton" Click="SaveClicked" ToolTip.Tip="Ctrl+S">Сохранить</Button>
-          <Button Classes="flat" Click="SaveAsClicked" ToolTip.Tip="Ctrl+Shift+S">Сохранить как…</Button>
-          <Button Classes="primary" Name="ExportButton" Click="ExportClicked" ToolTip.Tip="Ctrl+E">Экспорт</Button>
+        <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+          <StackPanel Name="Tools" Orientation="Horizontal" Spacing="3" VerticalAlignment="Center">
+            <Button Name="OpenButton" Click="OpenClicked"/>
+            <Button Name="SaveButton" Click="SaveClicked"/>
+            <Button Name="SaveAsButton" Click="SaveAsClicked"/>
+            <Border Width="1" Margin="6,5" Background="{DynamicResource SpektrLine}"/>
+            <Button Name="UndoButton" Click="UndoClicked"/>
+            <Button Name="RedoButton" Click="RedoClicked"/>
+            <Button Name="HistoryButton"/>
+            <Button Name="ResetButton" Click="ResetClicked"/>
+          </StackPanel>
+        </ScrollViewer>
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <ComboBox Name="ThemeBox" Width="132" SelectionChanged="ThemeChanged" ToolTip.Tip="Тема оформления">
+            <ComboBoxItem>Системная</ComboBoxItem><ComboBoxItem>Светлая</ComboBoxItem><ComboBoxItem>Тёмная</ComboBoxItem>
+          </ComboBox>
+          <Button Name="HelpButton" Click="HelpClicked"/>
+          <Button Name="PhotoButton" Classes="secondary"/>
+          <Button Name="ExportButton" Classes="primary" Click="ExportClicked"/>
         </StackPanel>
       </Grid>
     </Border>
-
-    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-      <StackPanel Margin="24,14,24,16" Spacing="13" MaxWidth="1380">
-        <Grid ColumnDefinitions="*,Auto">
-          <TextBlock Text="Студия градиентов" FontSize="30" FontWeight="ExtraBold" VerticalAlignment="Center" />
-          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-            <Button Classes="secondary" Name="UndoButton" Click="UndoClicked" ToolTip.Tip="Отменить последнее изменение · Ctrl+Z">Отменить</Button>
-            <Button Classes="secondary" Name="RedoButton" Click="RedoClicked" ToolTip.Tip="Вернуть изменение · Ctrl+Y">Вернуть</Button>
-            <TextBlock Text="Тема" Classes="muted" VerticalAlignment="Center" Margin="10,0,1,0" />
-            <ComboBox Name="ThemeBox" Width="125" SelectionChanged="ThemeChanged"
-                      AutomationProperties.Name="Тема оформления">
-              <ComboBoxItem Content="Системная" />
-              <ComboBoxItem Content="Светлая" />
-              <ComboBoxItem Content="Тёмная" />
-            </ComboBox>
+    <Grid Name="Workspace" Grid.Row="1" ColumnDefinitions="236,*,316">
+      <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto" Name="Editor" Margin="20,10,20,16">
+        <Grid Name="ViewTools" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,10">
+          <StackPanel Orientation="Horizontal" Spacing="4">
+            <Button Name="CanvasMode" Click="CanvasClicked" Classes="flat"/>
+            <Button Name="PhoneMode" Click="PhoneClicked" Classes="flat"/>
+          </StackPanel>
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2">
+            <StackPanel Name="Zoom" Orientation="Horizontal">
+              <Button Name="ZoomOut"/>
+              <Button Name="ZoomReset" Content="100%" Classes="flat" ToolTip.Tip="По размеру окна"/>
+              <Button Name="ZoomIn"/>
+            </StackPanel>
+            <Button Name="GuidesButton"/>
+            <Button Name="FullButton"/>
           </StackPanel>
         </Grid>
-
-        <Grid ColumnDefinitions="*,364" ColumnSpacing="16">
-          <Border Classes="panel">
-            <Grid RowDefinitions="50,*,Auto" Margin="13,0,13,13">
-              <Grid ColumnDefinitions="*,Auto" Margin="4,0,0,0">
-                <TextBlock Text="Предпросмотр" Classes="section" />
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="3" VerticalAlignment="Center">
-                  <Button Name="PhoneMode" Classes="flat" Click="PhoneClicked">Телефон</Button>
-                  <Button Name="CanvasMode" Classes="flat" Click="CanvasClicked">Полотно</Button>
-                </StackPanel>
-              </Grid>
-              <Border Grid.Row="1" CornerRadius="13" ClipToBounds="True" MinHeight="356">
-                <Grid>
-                  <local:PreviewBackdrop IsHitTestVisible="False" />
-                  <Grid Name="PhonePreview" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <Grid Grid.Row="1" Name="Viewport" ClipToBounds="True">
+          <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Name="CanvasScroll">
+            <local:GradientSurface Name="CanvasGradient" Interactive="True" Radius="14"
+                                   VerticalAlignment="Center" HorizontalAlignment="Center"/>
+          </ScrollViewer>
+          <Viewbox Name="PhonePreview" Margin="4">
+            <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
                     <Ellipse Width="290" Height="290" Stroke="#397C5DB1" StrokeThickness="1" />
                     <Ellipse Width="327" Height="327" Stroke="#227C5DB1" StrokeThickness="1" />
                     <Border Width="163" Height="310" Padding="5" CornerRadius="26"
@@ -77,100 +86,105 @@
                       </Grid>
                     </Border>
                   </Grid>
-                  <local:GradientSurface Name="CanvasGradient" Radius="13" Margin="24" IsVisible="False" />
-                </Grid>
-              </Border>
-              <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="14" Margin="5,12,5,0">
-                <StackPanel Spacing="1" VerticalAlignment="Center">
-                  <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Text="Пипетка" FontWeight="Bold" />
-                    <TextBlock Grid.Column="1" Classes="muted" Name="SamplePosition" />
-                  </Grid>
-                  <Grid>
-                    <local:GradientSurface Name="ProbeStrip" HorizontalRamp="True" Radius="5" Height="10" IsHitTestVisible="False" Margin="8,0" />
-                    <Slider Name="Probe" Minimum="0" Maximum="100" TickFrequency="1" Value="50"
-                            IsSnapToTickEnabled="True" AutomationProperties.Name="Позиция пипетки, %">
-                      <Slider.Styles>
-                        <Style Selector="Slider /template/ RepeatButton">
-                          <Setter Property="Opacity" Value="0" />
-                        </Style>
-                      </Slider.Styles>
-                    </Slider>
-                  </Grid>
-                </StackPanel>
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
-                  <Border Name="SampleSwatch" Width="48" Height="48" CornerRadius="10">
-                    <TextBlock Name="SampleLetters" Text="Aa" FontWeight="Bold" FontSize="18"
-                               HorizontalAlignment="Center" VerticalAlignment="Center" />
-                  </Border>
-                  <StackPanel VerticalAlignment="Center" Spacing="2">
-                    <Button Classes="flat spektr-accent" Name="CopySample" FontWeight="Bold" Padding="0"
-                            MinHeight="20" Click="CopySampleClicked" ToolTip.Tip="Скопировать HEX выбранного цвета" />
-                    <TextBlock Name="SampleContrast" Classes="muted" FontSize="12" MinWidth="151" />
-                  </StackPanel>
-                </StackPanel>
-              </Grid>
-            </Grid>
-          </Border>
-
-          <Border Grid.Column="1" Classes="panel" Padding="15,0,15,12">
-            <Grid RowDefinitions="50,Auto,Auto,Auto,Auto,Auto,*,Auto">
-              <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Text="Настройки" Classes="section" />
-                <Button Grid.Column="1" Name="ResetButton" Classes="flat spektr-accent"
-                        Click="ResetClicked" VerticalAlignment="Center">Сбросить</Button>
-              </Grid>
-
-              <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,2,0,0">
-                <TextBlock Text="Направление" FontWeight="Bold" VerticalAlignment="Center" />
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="5">
-                  <TextBox Name="AngleInput" Width="57" MaxLength="3" TextAlignment="Center"
-                           AutomationProperties.Name="Угол в градусах" />
-                  <TextBlock Text="°" Classes="muted" VerticalAlignment="Center" />
-                </StackPanel>
-              </Grid>
-              <Grid Grid.Row="2" ColumnDefinitions="28,*,31" ColumnSpacing="7" Margin="0,4,0,9">
-                <TextBlock Text="0°" Classes="muted" VerticalAlignment="Center" FontSize="12" />
-                <Slider Grid.Column="1" Name="AngleSlider" Minimum="0" Maximum="359" TickFrequency="1"
-                        IsSnapToTickEnabled="True" AutomationProperties.Name="Направление градиента" />
-                <TextBlock Grid.Column="2" Text="359°" Classes="muted" VerticalAlignment="Center" FontSize="12" />
-              </Grid>
-              <Grid Grid.Row="3" ColumnDefinitions="*,Auto" Margin="0,0,0,5">
-                <TextBlock Text="Цветовые точки" FontWeight="Bold" VerticalAlignment="Center" />
-                <Button Name="AddStopButton" Grid.Column="1" Classes="flat spektr-accent" Click="AddStopClicked">
-                  + Добавить
-                </Button>
-              </Grid>
-              <local:GradientSurface Name="RampGradient" Grid.Row="4" Height="10" Radius="5"
-                                     HorizontalRamp="True" Margin="0,0,0,5" />
-              <Grid Grid.Row="5" ColumnDefinitions="67,*,105" Margin="0,5,0,6">
-                <TextBlock Text="Цвет" FontSize="12" Classes="muted"/>
-                <TextBlock Grid.Column="1" Text="HEX" FontSize="12" Classes="muted"/>
-                <TextBlock Grid.Column="2" Text="Позиция" FontSize="12" Classes="muted"/>
-              </Grid>
-              <StackPanel Grid.Row="6" Name="StopRows" Spacing="7" VerticalAlignment="Top" />
-              <Button Grid.Row="7" Classes="secondary" Name="ReverseButton" Click="ReverseClicked" Margin="0,12,0,0" HorizontalAlignment="Stretch"
-                      HorizontalContentAlignment="Center">Обратить порядок цветов</Button>
-            </Grid>
-          </Border>
+          </Viewbox>
+          <Button Name="ExitFull" IsVisible="False" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="16"/>
         </Grid>
-
-        <StackPanel Spacing="7">
-          <TextBlock Text="Готовые палитры" Classes="section" />
-          <UniformGrid Name="PaletteGrid" Columns="6" />
-        </StackPanel>
-      </StackPanel>
-    </ScrollViewer>
-
-    <Border Grid.Row="2" Background="{DynamicResource SpektrPanel}" BorderBrush="{DynamicResource SpektrLine}"
-            BorderThickness="0,1,0,0" Padding="25,0">
-      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="15">
-        <TextBlock Name="Status" Classes="muted" FontSize="12"
-                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-        <TextBlock Grid.Column="1" Name="FileLabel" Classes="muted" FontSize="12" MaxWidth="235"
-                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-        <Button Grid.Column="2" Classes="flat spektr-accent" Click="HelpClicked" Padding="7,4"
-                FontSize="12" VerticalAlignment="Center">Справка · F1</Button>
+        <Border Name="ConsolePanel" Grid.Row="2" Classes="panel" Margin="0,16,0,0" Padding="14,10,14,8">
+          <Grid RowDefinitions="Auto,Auto,Auto">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Name="RampTitle" Text="Цветовые точки" VerticalAlignment="Center" FontWeight="Bold" FontSize="14"/>
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+                <Button Name="RandomButton"/>
+                <Button Name="ReverseButton" Click="ReverseClicked"/>
+                <Button Name="DistributeButton"/>
+                <Button Name="DuplicateButton"/>
+                <Button Name="AddStopButton" Click="AddStopClicked" Classes="secondary"/>
+              </StackPanel>
+            </Grid>
+            <local:GradientSurface Name="RampGradient" Grid.Row="1" HorizontalRamp="True" Interactive="True" Height="49" Margin="2,2,2,6"/>
+            <Border Grid.Row="2" BorderBrush="{DynamicResource SpektrLine}" BorderThickness="0,1,0,0" Padding="0,7,0,0">
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                <StackPanel Orientation="Horizontal" Spacing="3">
+                  <Button Name="HomeButton"/><Button Name="PlayButton" Classes="primary"/><Button Name="StopButton"/>
+                </StackPanel>
+                <Slider Name="Timeline" Grid.Column="1" Minimum="0" Maximum="6" VerticalAlignment="Center" ToolTip.Tip="Время в пределах цикла"/>
+                <TextBlock Name="ClockText" Grid.Column="2" VerticalAlignment="Center" FontSize="12" FontWeight="Bold"/>
+              </Grid>
+            </Border>
+          </Grid>
+        </Border>
+      </Grid>
+      <Border Name="Library" Background="{DynamicResource SpektrPanel}" BorderBrush="{DynamicResource SpektrLine}" BorderThickness="0,0,1,0">
+        <ScrollViewer>
+          <StackPanel Margin="14,18" Spacing="12">
+            <TextBlock Classes="section" Text="Форма"/>
+            <UniformGrid Name="KindGrid" Columns="3" Margin="-3,0"/>
+            <Border Height="1" Background="{DynamicResource SpektrLine}" Margin="0,3"/>
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="section" Text="Галерея"/>
+              <Button Grid.Column="1" Name="SavePreset"/>
+            </Grid>
+            <ComboBox Name="Category" HorizontalAlignment="Stretch"/>
+            <TextBlock Name="EmptyGallery" IsVisible="False" Classes="muted" TextWrapping="Wrap"/>
+            <UniformGrid Name="PaletteGrid" Columns="2" Margin="-4,0"/>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+      <Border Grid.Column="2" Name="Inspector" Background="{DynamicResource SpektrPanel}" BorderBrush="{DynamicResource SpektrLine}" BorderThickness="1,0,0,0">
+        <ScrollViewer Name="PropertiesScroll">
+          <StackPanel Margin="16,16" Spacing="12">
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="4">
+              <Button Name="GeometryButton" Content="Параметры" Classes="flat" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+              <Button Name="MotionButton" Grid.Column="1" Content="Анимация" Classes="flat" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+            </Grid>
+            <StackPanel Name="GeometryPanel" Spacing="6">
+              <TextBlock Name="KindTitle" Classes="section" Margin="0,4,0,5"/>
+              <Grid Name="AngleRow" ColumnDefinitions="82,*,57" ColumnSpacing="6">
+                <TextBlock Classes="label" Text="Угол, °"/>
+                <Slider Grid.Column="1" Name="AngleSlider" MinHeight="32" Height="34" Minimum="0" Maximum="359" TickFrequency="1" IsSnapToTickEnabled="True"/>
+                <TextBox Grid.Column="2" Name="AngleInput" TextAlignment="Center" Padding="4" MaxLength="3"/>
+              </Grid>
+              <StackPanel Name="Settings" Spacing="6"/>
+            </StackPanel>
+            <StackPanel Name="MotionPanel" Spacing="6" IsVisible="False">
+              <ComboBox Name="AnimationType" HorizontalAlignment="Stretch" Margin="0,6"/>
+              <StackPanel Name="MotionSettings" Spacing="6"/>
+            </StackPanel>
+            <Border Height="1" Background="{DynamicResource SpektrLine}" Margin="0,3"/>
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Name="ColorsTitle" Classes="section"/>
+              <Button Grid.Column="1" Name="EditSelected" Classes="secondary" Content="Изменить"/>
+            </Grid>
+            <StackPanel Name="StopRows" Spacing="6"/>
+            <Border Height="1" Background="{DynamicResource SpektrLine}" Margin="0,3"/>
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="section" Text="Пипетка"/>
+              <TextBlock Name="SamplePosition" Grid.Column="1" Classes="label"/>
+            </Grid>
+            <local:GradientSurface Name="ProbeStrip" HorizontalRamp="True" Height="7"/>
+            <Slider Name="Probe" Maximum="100" Value="35" Margin="0,-13,0,-7" TickFrequency="1" IsSnapToTickEnabled="True"/>
+            <Grid ColumnDefinitions="62,*" ColumnSpacing="8">
+              <Border Name="SampleSwatch" CornerRadius="10">
+                <TextBlock Name="SampleLetters" Text="Aa" FontWeight="Bold" FontSize="21" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              </Border>
+              <StackPanel Grid.Column="1" Spacing="4">
+                <Button Name="CopySample" Click="CopySampleClicked" Classes="flat" Padding="4" FontSize="12"/>
+                <TextBlock Name="SampleContrast" Classes="muted" FontSize="12" Margin="4,0"/>
+              </StackPanel>
+            </Grid>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+    </Grid>
+    <UniformGrid Name="Nav" Grid.Row="2" Columns="3" IsVisible="False" Margin="6,0,6,6">
+      <Button Name="Browse" Content="Галерея" Classes="flat" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+      <Button Name="Inspect" Content="Параметры" Classes="flat" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+      <Button Name="More" Content="Ещё" Classes="flat" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+    </UniformGrid>
+    <Border Name="Footer" Grid.Row="3" Background="{DynamicResource SpektrPanel}" Padding="16,6">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Name="Status" Classes="muted" FontSize="12" TextTrimming="CharacterEllipsis"/>
+        <TextBlock Name="FootHint" Grid.Column="1" Classes="muted" FontSize="12" Text="Пробел   Пуск / пауза      ·      F11   На весь экран      ·      F1   Справка"/>
       </Grid>
     </Border>
   </Grid>

@@ -50,7 +50,7 @@ public static class GradientRenderer
     }
 }
 
-internal sealed class GradientFrame
+public sealed class GradientFrame
 {
     private readonly Shape _shape;
     private readonly int[]? _ramp;
@@ -110,13 +110,16 @@ internal sealed class GradientFrame
         }
         int count = width * height < 40000 ? 512 : 8192;
         _ramp = new int[count + 1];
-        double drift = Math.Max(Swing(MotionKind.Stops), Swing(MotionKind.Nodes)) * Math.Sin(_phase) * .18;
+        double drift = Swing(MotionKind.Stops) * Math.Sin(_phase) * .18;
+        double ripple = Swing(MotionKind.Nodes) * .07;
         for (int i = 0; i <= count; i++)
         {
             double p = i / (double)count;
             // Обратное отображение двух половин шкалы исключает скачки на целых процентах.
             double t = p <= .5 + drift ? (p - .4 * drift) / (1 + 1.2 * drift)
                 : (p - 1.6 * drift) / (1 - 1.2 * drift);
+            // На одномерной шкале соседние узлы смещаются в разные стороны.
+            t += ripple * (Math.Sin(Math.Tau * t + _phase) - Math.Sin(Math.Tau * t));
             _ramp[i] = animated.Ramp.ColorAt(100 * t).Argb;
         }
     }
@@ -134,8 +137,9 @@ internal sealed class GradientFrame
             float dx = MathF.Sin(phase + offset) - MathF.Sin(offset);
             float dy = MathF.Cos(phase + offset) - MathF.Cos(offset);
             var (x, y) = g.Node(i);
-            float movement = g.Shape.Spatial ? Math.Max(orbit, drift) : 0;
-            nodes[i] = Vector2.Clamp(new((float)x + movement * dx * .15f, (float)y + movement * dy * .15f),
+            float radial = drift * MathF.Sin(phase) * .5f;
+            nodes[i] = Vector2.Clamp(new((float)x + orbit * dx * .15f + ((float)x - .5f) * radial,
+                (float)y + orbit * dy * .15f + ((float)y - .5f) * radial),
                 Vector2.Zero, Vector2.One);
             var color = stop.Color;
             if (hue > 0)
@@ -157,7 +161,7 @@ internal sealed class GradientFrame
     private static float Mod(float t) => t - MathF.Floor(t);
     private static float Azimuth(float u, float v) => Mod(MathF.Atan2(v, u) / MathF.Tau);
 
-    public int At(float x, float y)
+    public float Position(float x, float y)
     {
         x -= _centerX;
         y -= _centerY;
@@ -167,12 +171,28 @@ internal sealed class GradientFrame
             x += _distortion * (MathF.Sin(k + _phase) - MathF.Sin(k));
         }
         float u = x * _sin - y * _cos, v = x * _cos + y * _sin;
-        if (_field != null)
-            return _field.At(new(.5f + v / (_width * _scale), .5f - u / (_height * _scale)));
+
         float p = _coordinate(u, v);
         if (_shape.Repeat > 1) p = Mod(p * _shape.Repeat);
         if (_shape.Inverse) p = 1 - p;
+        return Math.Clamp(p, 0, 1);
+    }
+
+    public int At(float x, float y)
+    {
+        if (_field != null)
+        {
+            x -= _centerX;
+            y -= _centerY;
+            if (_distortion != 0)
+            {
+                float k = y * MathF.Tau * 2 / _height;
+                x += _distortion * (MathF.Sin(k + _phase) - MathF.Sin(k));
+            }
+            float u = x * _sin - y * _cos, v = x * _cos + y * _sin;
+            return _field.At(new(.5f + v / (_width * _scale), .5f - u / (_height * _scale)));
+        }
         int last = _ramp!.Length - 1;
-        return _ramp[(int)(Math.Clamp(p, 0, 1) * last + .5f)];
+        return _ramp[(int)(Position(x, y) * last + .5f)];
     }
 }

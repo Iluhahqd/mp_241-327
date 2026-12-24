@@ -7,6 +7,7 @@ public sealed class GradientSession(Gradient initialGradient)
     private readonly Stack<Gradient> _redo = new();
 
     public Gradient Current { get; private set; } = initialGradient;
+    public Gradient Saved => _savedGradient;
     public string? FilePath { get; private set; }
     public bool IsDirty => !Current.HasSameValues(_savedGradient);
     public bool CanUndo => _undo.Count > 0;
@@ -41,7 +42,7 @@ public sealed class GradientSession(Gradient initialGradient)
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    public void Open(Gradient gradient, string path)
+    public void Open(Gradient gradient, string? path)
     {
         _undo.Clear();
         _redo.Clear();
@@ -49,7 +50,7 @@ public sealed class GradientSession(Gradient initialGradient)
         MarkSaved(gradient, path);
     }
 
-    public void MarkSaved(Gradient savedGradient, string path)
+    public void MarkSaved(Gradient savedGradient, string? path)
     {
         _savedGradient = savedGradient;
         FilePath = path;

@@ -21,7 +21,7 @@ public partial class MainWindow : Window
     private readonly GradientSession _session = new(GradientPresets.Default);
     private readonly SemaphoreSlim _settingsGate = new(1);
     private readonly List<(Button Button, GradientPreset Preset)> _paletteButtons = [];
-    private Preferences _preferences = Preferences.Load();
+    private Preferences _preferences;
     private bool _ready;
     private bool _synchronizingAngle;
     private bool _draggingAngle;
@@ -30,8 +30,12 @@ public partial class MainWindow : Window
     private bool _allowClose;
     private bool _confirmingClose;
 
-    public MainWindow()
+    public MainWindow() : this(false) { }
+
+    internal MainWindow(bool restore)
     {
+        _persist = restore;
+        _preferences = restore ? Preferences.Load() : new Preferences();
         InitializeComponent();
 
         ThemeBox.SelectedIndex = (int)_preferences.Theme;
@@ -59,10 +63,10 @@ public partial class MainWindow : Window
         };
         OnCommit(AngleInput, CommitAngle);
 
-        CreatePalettes();
+        InitWorkspace();
         RefreshPreview();
         RebuildRows();
-        Status.Text = "Выберите палитру или нажмите на цвет в настройках.";
+        Status.Text = "Двойной щелчок на холсте добавляет точку.";
 
         AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Tunnel);
         Closing += ClosingRequested;
@@ -85,6 +89,9 @@ public partial class MainWindow : Window
         foreach (var (button, preset) in _paletteButtons)
             button.Classes.Set("selected", gradient.HasSameValues(preset.Gradient));
 
+        HistoryButton.IsEnabled = _session.CanUndo;
+        RefreshSettings();
+        ScheduleSave();
         var name = _session.FilePath is { } path ? Path.GetFileName(path) : "Новый градиент";
         FileLabel.Text = _session.IsDirty ? $"{name} • изменён" : name;
         Title = _session.IsDirty ? "Спектр — студия градиентов *" : "Спектр — студия градиентов";
@@ -149,30 +156,6 @@ public partial class MainWindow : Window
         AngleInput.Text = _session.Current.Angle.ToString(CultureInfo.InvariantCulture);
     }
 
-    private void CreatePalettes()
-    {
-        foreach (var preset in GradientPresets.All)
-        {
-            var swatch = new GradientSurface { Gradient = preset.Gradient, Height = 33, Radius = 7 };
-            var name = new TextBlock { Text = preset.Name, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis };
-            var content = new StackPanel { Spacing = 4, Children = { swatch, name } };
-            var button = new Button
-            {
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                Margin = new Thickness(0, 0, 6, 0),
-                Padding = new Thickness(6, 5),
-                Classes = { "palette" },
-                Content = content
-            };
-
-            AutomationProperties.SetName(button, $"Палитра «{preset.Name}»");
-            button.Click += (_, _) => SetGradient(preset.Gradient, $"Палитра «{preset.Name}»");
-            PaletteGrid.Children.Add(button);
-            _paletteButtons.Add((button, preset));
-        }
-    }
-
     private void SetGradient(Gradient gradient, string? status = null)
     {
         _session.Change(gradient);
@@ -182,12 +165,23 @@ public partial class MainWindow : Window
     }
 
     private void ResetClicked(object? sender, RoutedEventArgs args) =>
+        ResetEditor();
+
+    private void ResetEditor()
+    {
+        StopPlayback();
+        _selected = 0;
         SetGradient(GradientPresets.Default, "Восстановлен начальный градиент");
+    }
 
     private void AddStopClicked(object? sender, RoutedEventArgs args)
     {
         if (_session.Current.Stops.Count < Gradient.MaxStops)
-            SetGradient(_session.Current.AddStop(), "Цветовая точка добавлена");
+        {
+            var next = _session.Current.AddStop();
+            _selected = next.Stops.ToList().FindIndex(s => FindStop(s) == -1);
+            SetGradient(next, "Цветовая точка добавлена");
+        }
     }
 
     private async void PhoneClicked(object? sender, RoutedEventArgs args) => await SwitchPreviewAsync(PreviewMode.Phone);
@@ -219,7 +213,7 @@ public partial class MainWindow : Window
 
         var isPhone = _preferences.Preview == PreviewMode.Phone;
         PhonePreview.IsVisible = isPhone;
-        CanvasGradient.IsVisible = !isPhone;
+        CanvasScroll.IsVisible = Zoom.IsVisible = GuidesButton.IsVisible = !isPhone;
         PhoneMode.Classes.Set("selected", isPhone);
         CanvasMode.Classes.Set("selected", !isPhone);
     }
@@ -227,6 +221,7 @@ public partial class MainWindow : Window
     private async Task ApplyAndSavePreferencesAsync()
     {
         ApplyPreferences();
+        if (!_persist) return;
         await _settingsGate.WaitAsync();
         try
         {
@@ -251,8 +246,25 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (args.Key == Key.F11 || args.Key == Key.Escape && _full)
+        {
+            args.Handled = true;
+            Fullscreen();
+            return;
+        }
+        if (args.Key == Key.Space && args.KeyModifiers == KeyModifiers.None && FocusManager?.GetFocusedElement() is not TextBox)
+        {
+            args.Handled = true;
+            TogglePlay();
+            return;
+        }
         var ctrl = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
-        if (args.KeyModifiers == (ctrl | KeyModifiers.Shift) && args.Key == Key.S)
+        if (args.KeyModifiers == (ctrl | KeyModifiers.Shift) && args.Key == Key.Z)
+        {
+            args.Handled = true;
+            RestoreEdit(false);
+        }
+        else if (args.KeyModifiers == (ctrl | KeyModifiers.Shift) && args.Key == Key.S)
         {
             args.Handled = true;
             await SaveAsync(saveAs: true);

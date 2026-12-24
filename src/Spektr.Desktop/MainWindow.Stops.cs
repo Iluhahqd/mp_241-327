@@ -20,38 +20,39 @@ public partial class MainWindow
         for (var index = 0; index < stops.Count; index++)
             StopRows.Children.Add(CreateStopRow(stops[index], index, stops.Count));
 
-        AddStopButton.IsEnabled = stops.Count < Gradient.MaxStops;
+        ColorsTitle.Text = $"Цвета · {stops.Count}";
+        SelectStop(_selected);
+        DuplicateButton.IsEnabled = AddStopButton.IsEnabled = stops.Count < Gradient.MaxStops;
     }
 
     private Grid CreateStopRow(ColorStop stop, int index, int count)
     {
-        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("53,*,52,13,30"), ColumnSpacing = 6 };
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("34,*,40,12,25,26"), ColumnSpacing = 4 };
         var point = stop;
-        var synchronizingPicker = false;
-
         var swatch = new Border
         {
-            CornerRadius = new CornerRadius(5),
-            Background = new SolidColorBrush(ToAvaloniaColor(point.Color)),
-            Width = 20,
-            Height = 18
+            CornerRadius = new CornerRadius(5), Width = 23, Height = 23,
+            Background = new SolidColorBrush(ToAvaloniaColor(point.Color))
         };
-        var picker = new ColorPicker
+        var picker = new Button { Content = swatch, Padding = new Thickness(4), Classes = { "flat" } };
+        var pin = new Button();
+        SetIcon(pin, stop.Locked ? "Снять блокировку" : "Защитить цвет при генерации",
+            stop.Locked ? "M5 10H19V21H5Z M8 10V7A4 4 0 0 1 16 7V10M12 14V17" :
+            "M5 10H19V21H5Z M8 10V7A4 4 0 0 1 16 7");
+        pin.Padding = new Thickness(3);
+        pin.Classes.Set("selected", stop.Locked);
+        pin.Click += (_, _) =>
         {
-            Color = ToAvaloniaColor(point.Color),
-            IsAlphaEnabled = false,
-            Content = swatch,
-            HorizontalContentAlignment = HorizontalAlignment.Center,
-            Padding = new Thickness(3),
-            MinWidth = 0,
-            Width = 53,
-            Height = 31
+            var g = _session.Current;
+            SetGradient(g.WithStop(index, g.Stops[index] with { Locked = !g.Stops[index].Locked }));
         };
+        row.AddHandler(PointerPressedEvent, (_, _) => SelectStop(index), Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        picker.Click += (_, _) => EditPoint(index);
 
         var hex = new TextBox
         {
-            Text = point.Color.Hex, MaxLength = 7, FontFamily = FontFamily.Parse("monospace"), MinHeight = 31,
-            Padding = new Thickness(7, 3)
+            Text = point.Color.Hex, MaxLength = 9, FontFamily = FontFamily.Parse("monospace"), MinHeight = 31,
+            Padding = new Thickness(4, 3)
         };
         var position = new TextBox
         {
@@ -72,7 +73,7 @@ public partial class MainWindow
         AutomationProperties.SetName(remove, $"Удалить точку {index + 1}");
         ToolTip.SetTip(remove, "Удалить точку");
 
-        var controls = new Control[] { picker, hex, position, unit, remove };
+        var controls = new Control[] { picker, hex, position, unit, remove, pin };
         for (var column = 0; column < controls.Length; column++)
         {
             Grid.SetColumn(controls[column], column);
@@ -93,24 +94,22 @@ public partial class MainWindow
             if (current.HasSameValues(updated))
                 return;
 
+            if (point.Color != edited.Color) _collection.Remember(edited.Color);
             point = edited;
+            _selected = updated.Stops.ToList().FindIndex(s => ReferenceEquals(s, edited));
             _session.Change(updated);
 
             swatch.Background = new SolidColorBrush(ToAvaloniaColor(point.Color));
-            synchronizingPicker = true;
-            picker.Color = ToAvaloniaColor(point.Color);
-            synchronizingPicker = false;
-
             if (FindStop(point) != previousIndex)
                 Dispatcher.UIThread.Post(RebuildRows);
         }
 
         OnCommit(hex, () =>
         {
-            if (RgbColor.TryParse(hex.Text, out var color))
+            if (RgbColor.TryParseHex(hex.Text, out var color))
                 UpdatePoint(point with { Color = color });
             else
-                Status.Text = "Введите цвет в формате #RRGGBB.";
+                Status.Text = "Введите цвет в формате #RRGGBB или #RRGGBBAA.";
 
             hex.Text = point.Color.Hex;
         });
@@ -124,15 +123,6 @@ public partial class MainWindow
 
             position.Text = point.Position.ToString(CultureInfo.InvariantCulture);
         });
-
-        picker.ColorChanged += (_, args) =>
-        {
-            if (synchronizingPicker)
-                return;
-
-            UpdatePoint(point with { Color = new RgbColor(args.NewColor.R, args.NewColor.G, args.NewColor.B) });
-            hex.Text = point.Color.Hex;
-        };
 
         remove.Click += (_, _) =>
         {
@@ -171,5 +161,5 @@ public partial class MainWindow
     private static bool TryNumber(string? text, int max, out int value) =>
         int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out value) && value <= max;
 
-    private static Color ToAvaloniaColor(RgbColor color) => Color.FromRgb(color.Red, color.Green, color.Blue);
+    private static Color ToAvaloniaColor(RgbColor color) => Color.FromUInt32((uint)color.Argb);
 }

@@ -5,7 +5,7 @@
     <ResourceDictionary>
       <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Light">
-          <SolidColorBrush x:Key="SpektrBackground">#F7F6FC</SolidColorBrush>
+          <SolidColorBrush x:Key="SpektrBackground">#F0F1F7</SolidColorBrush>
           <SolidColorBrush x:Key="SpektrPanel">#FFFFFF</SolidColorBrush>
           <SolidColorBrush x:Key="SpektrLine">#E9E6F2</SolidColorBrush>
           <SolidColorBrush x:Key="SpektrText">#1D1633</SolidColorBrush>
@@ -14,13 +14,13 @@
           <SolidColorBrush x:Key="SpektrAccentText">#6034C5</SolidColorBrush>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
-          <SolidColorBrush x:Key="SpektrBackground">#181427</SolidColorBrush>
-          <SolidColorBrush x:Key="SpektrPanel">#241D36</SolidColorBrush>
-          <SolidColorBrush x:Key="SpektrLine">#433858</SolidColorBrush>
-          <SolidColorBrush x:Key="SpektrText">#FBF7FF</SolidColorBrush>
-          <SolidColorBrush x:Key="SpektrMuted">#C1B7D4</SolidColorBrush>
-          <SolidColorBrush x:Key="SpektrSoft">#38274F</SolidColorBrush>
-          <SolidColorBrush x:Key="SpektrAccentText">#D2B8FF</SolidColorBrush>
+          <SolidColorBrush x:Key="SpektrBackground">#101116</SolidColorBrush>
+          <SolidColorBrush x:Key="SpektrPanel">#191A21</SolidColorBrush>
+          <SolidColorBrush x:Key="SpektrLine">#33353F</SolidColorBrush>
+          <SolidColorBrush x:Key="SpektrText">#F3F4FC</SolidColorBrush>
+          <SolidColorBrush x:Key="SpektrMuted">#A7AABC</SolidColorBrush>
+          <SolidColorBrush x:Key="SpektrSoft">#302954</SolidColorBrush>
+          <SolidColorBrush x:Key="SpektrAccentText">#C6B4FF</SolidColorBrush>
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
       <FontFamily x:Key="SpektrFont">avares://Spektr.Desktop/Assets#Manrope</FontFamily>
@@ -30,7 +30,7 @@
   <Application.Styles>
     <FluentTheme>
       <FluentTheme.Palettes>
-        <ColorPaletteResources x:Key="Light" Accent="#6338D5" />
+        <ColorPaletteResources x:Key="Light" Accent="#7453EC" />
         <ColorPaletteResources x:Key="Dark" Accent="#AE92FF" />
       </FluentTheme.Palettes>
     </FluentTheme>
@@ -45,7 +45,7 @@
       <Setter Property="Background" Value="{DynamicResource SpektrPanel}" />
       <Setter Property="BorderBrush" Value="{DynamicResource SpektrLine}" />
       <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="20" />
+      <Setter Property="CornerRadius" Value="12" />
     </Style>
     <Style Selector="TextBlock.section">
       <Setter Property="FontSize" Value="17" />
@@ -58,7 +58,29 @@
     <Style Selector="Button">
       <Setter Property="CornerRadius" Value="9" />
       <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="Padding" Value="12,7" />
+      <Setter Property="Padding" Value="10,6" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Transitions">
+        <Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.15" /></Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Button:pointerover">
+      <Setter Property="Opacity" Value="0.84" />
+    </Style>
+    <Style Selector="TextBlock.label">
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Foreground" Value="{DynamicResource SpektrMuted}"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="ComboBox">
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="FontSize" Value="13"/>
+    </Style>
+    <Style Selector="TextBox">
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
     </Style>
     <Style Selector="Button.secondary">
       <Setter Property="Background" Value="{DynamicResource SpektrSoft}" />
@@ -66,8 +88,8 @@
       <Setter Property="Foreground" Value="{DynamicResource SpektrAccentText}" />
     </Style>
     <Style Selector="Button.primary">
-      <Setter Property="Background" Value="#6338D5" />
-      <Setter Property="BorderBrush" Value="#6338D5" />
+      <Setter Property="Background" Value="#7453EC" />
+      <Setter Property="BorderBrush" Value="#7453EC" />
       <Setter Property="Foreground" Value="White" />
       <Setter Property="Padding" Value="15,7" />
     </Style>
@@ -90,16 +112,21 @@
       <Setter Property="BorderBrush" Value="{DynamicResource SpektrSoft}" />
       <Setter Property="Foreground" Value="{DynamicResource SpektrAccentText}" />
     </Style>
+    <Style Selector="Button.palette.selected">
+      <Setter Property="BorderBrush" Value="{DynamicResource SpektrAccentText}"/>
+      <Setter Property="Background" Value="{DynamicResource SpektrSoft}"/>
+    </Style>
     <Style Selector="Button.spektr-accent">
       <Setter Property="Foreground" Value="{DynamicResource SpektrAccentText}" />
     </Style>
     <Style Selector="TextBox">
       <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="MinWidth" Value="0" />
       <Setter Property="Background" Value="{DynamicResource SpektrBackground}" />
       <Setter Property="BorderBrush" Value="{DynamicResource SpektrLine}" />
     </Style>
     <Style Selector="Slider">
-      <Setter Property="Foreground" Value="#7D51E5" />
+      <Setter Property="Foreground" Value="#926EFF" />
     </Style>
   </Application.Styles>
 </Application>

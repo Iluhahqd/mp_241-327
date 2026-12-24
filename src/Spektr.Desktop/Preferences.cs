@@ -8,10 +8,11 @@ namespace Spektr.Desktop;
 internal enum ThemeChoice { System, Light, Dark }
 internal enum PreviewMode { Phone, Canvas }
 
-internal sealed record Preferences(ThemeChoice Theme = ThemeChoice.System, PreviewMode Preview = PreviewMode.Phone)
+internal sealed record Preferences(ThemeChoice Theme = ThemeChoice.Dark, PreviewMode Preview = PreviewMode.Canvas)
 {
-    private static readonly string FilePath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Spektr", "settings.json");
+    internal static readonly string Folder = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Spektr");
+    private static readonly string FilePath = Path.Combine(Folder, "settings.json");
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {

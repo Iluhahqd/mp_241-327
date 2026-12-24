@@ -11,7 +11,7 @@ namespace Spektr.Desktop;
 
 internal enum SaveDecision { Cancel, Discard, Save }
 
-internal static class Dialogs
+internal static partial class Dialogs
 {
     public static Task ShowHelpAsync(Window owner)
     {
@@ -24,10 +24,14 @@ internal static class Dialogs
             {modifier}+S — сохранить состояние
             {modifier}+Shift+S — сохранить состояние в новый файл
             {modifier}+Z / {modifier}+Y — отменить / вернуть изменение
-            {modifier}+E — открыть экспорт кода и PNG
+            {modifier}+E — экспортировать изображение, видео или код
+            {modifier}+Shift+Z — повторить изменение
+            Пробел — пуск и пауза · F11 — полный экран · Esc — выйти
             """));
-        body.Children.Add(Paragraph("Выберите палитру или настройте угол и от 2 до 6 цветовых точек. Нажмите на образец рядом с HEX, чтобы открыть палитру цветов. Для применения числового значения нажмите Enter или перейдите в другое поле."));
+        body.Children.Add(Paragraph("Выберите палитру или настройте угол и от 2 до 16 цветовых точек. Нажмите на образец рядом с HEX, чтобы открыть палитру цветов. Для применения числового значения нажмите Enter или перейдите в другое поле."));
         body.Children.Add(Paragraph("Пипетка показывает цвет в выбранной позиции от 0 до 100%. Нажмите на HEX, чтобы скопировать его. Под ним указан более контрастный цвет текста и его контраст по WCAG для этой позиции."));
+        body.Children.Add(Paragraph("Тяните маркеры на холсте для изменения формы. Нажмите на шкалу или дважды на холст, чтобы добавить точку. Двойной щелчок по точке открывает её цвет, правая кнопка удаляет. Замок сохраняет цвет при случайной генерации."));
+        body.Children.Add(Paragraph("В разделе «Из фото» нажмите на снимок для отбора цвета. В разделе «Анимация» выберите эффект и запустите его под шкалой. Остановка возвращает к исходной форме. В узком окне меню «Ещё» открывает команды и темы."));
         body.Children.Add(Heading("Командная строка"));
         body.Children.Add(CodeBox("""
             spektr presets
@@ -37,7 +41,7 @@ internal static class Dialogs
             spektr --help
             """, 130));
         body.Children.Add(Paragraph("Из каталога репозитория команды также доступны через dotnet run --project src/Spektr.Cli --, после которого указываются параметры из примеров."));
-        var dialog = NewWindow("Справка Спектра", 585);
+        var dialog = NewWindow("Справка Спектра", Math.Min(owner.Bounds.Width, 585));
         var close = Action("Закрыть", primary: true);
         close.Click += (_, _) => dialog.Close();
         body.Children.Add(Actions(close));
@@ -73,129 +77,6 @@ internal static class Dialogs
             }
         };
         return dialog.ShowDialog<SaveDecision>(owner);
-    }
-
-    public static Task ShowExportAsync(Window owner, Gradient gradient)
-    {
-        var dialog = NewWindow("Экспорт градиента", 640);
-        var format = new ComboBox { MinWidth = 180, ItemsSource = GradientExport.All.Select(exporter => exporter.Name).ToArray() };
-        AutomationProperties.SetName(format, "Формат экспорта");
-        var code = CodeBox("", 240);
-        AutomationProperties.SetName(code, "Код градиента");
-        var status = Paragraph("");
-        status.Classes.Add("muted");
-
-        IGradientExporter SelectedExporter() => GradientExport.All[Math.Max(0, format.SelectedIndex)];
-
-        format.SelectionChanged += (_, _) =>
-        {
-            code.Text = SelectedExporter().Export(gradient);
-            status.Text = "";
-        };
-        format.SelectedIndex = 0;
-
-        var copy = Action("Скопировать код", primary: true);
-        copy.Click += async (_, _) =>
-        {
-            if (dialog.Clipboard is null)
-            {
-                code.SelectAll();
-                code.Focus();
-                status.Text = "Буфер обмена недоступен. Код выделен для копирования.";
-                return;
-            }
-
-            try
-            {
-                await dialog.Clipboard.SetTextAsync(code.Text);
-                status.Text = "Код скопирован";
-            }
-            catch (Exception error) when (error is InvalidOperationException or IOException or NotSupportedException)
-            {
-                status.Text = "Не удалось скопировать код. Выделите и скопируйте его из поля.";
-            }
-        };
-
-        var save = Action("Сохранить код…");
-        save.Click += async (_, _) =>
-        {
-            save.IsEnabled = false;
-            try
-            {
-                var exporter = SelectedExporter();
-                var file = await dialog.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
-                {
-                    Title = "Сохранить код градиента",
-                    SuggestedFileName = $"gradient.{exporter.Extension}",
-                    DefaultExtension = exporter.Extension,
-                    FileTypeChoices =
-                    [
-                        new FilePickerFileType(exporter.Name) { Patterns = [$"*.{exporter.Extension}"] }
-                    ],
-                    ShowOverwritePrompt = true
-                });
-                if (file is null)
-                    return;
-
-                if (file.TryGetLocalPath() is not { } path)
-                {
-                    status.Text = "Выберите локальную папку.";
-                    return;
-                }
-
-                await AtomicFile.WriteTextAsync(path, exporter.Export(gradient) + "\n");
-                status.Text = $"Код сохранён в «{Path.GetFileName(path)}»";
-            }
-            catch (Exception error) when (MainWindow.IsFileProblem(error))
-            {
-                status.Text = $"Не удалось сохранить код. {error.Message}";
-            }
-            finally
-            {
-                save.IsEnabled = true;
-            }
-        };
-
-        var png = Action("PNG 1080×1920");
-        png.Click += async (_, _) =>
-        {
-            try
-            {
-                var file = await dialog.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
-                {
-                    Title = "Сохранить фон телефона",
-                    SuggestedFileName = "gradient.png",
-                    DefaultExtension = "png",
-                    FileTypeChoices = [new FilePickerFileType("PNG") { Patterns = ["*.png"] }],
-                    ShowOverwritePrompt = true
-                });
-                if (file is null)
-                    return;
-
-                using var buffer = new MemoryStream();
-                GradientImage.SavePng(gradient, buffer);
-                buffer.Position = 0;
-                await using var output = await file.OpenWriteAsync();
-                if (output.CanSeek)
-                    output.SetLength(0);
-                await buffer.CopyToAsync(output);
-                status.Text = $"Фон сохранён в «{file.Name}»";
-            }
-            catch (Exception error) when (MainWindow.IsFileProblem(error) || error is NotSupportedException)
-            {
-                status.Text = $"Не удалось сохранить PNG. {error.Message}";
-            }
-        };
-
-        var close = Action("Закрыть");
-        close.Click += (_, _) => dialog.Close();
-
-        dialog.Content = new StackPanel
-        {
-            Spacing = 12,
-            Children = { Heading("Экспорт градиента"), format, code, Actions(close, png, save, copy), status }
-        };
-        return dialog.ShowDialog(owner);
     }
 
     private static Window NewWindow(string title, double width)

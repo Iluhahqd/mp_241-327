@@ -92,7 +92,7 @@ public static class GradientImage
         for (int i = 0; i < o.Frames; i++)
         {
             // В архив кадров не дублируем первый кадр следующего цикла.
-            GradientRenderer.RenderInto(gradient, o.Width, o.Height, pixels, i / (double)o.Fps, token,
+            GradientRenderer.RenderInto(gradient, o.Width, o.Height, pixels, o.Seconds * i / o.Frames, token,
                 !o.Transparent || o.Format == MediaFormat.Mp4);
             write(pixels, i);
             progress?.Report(.98 * (i + 1) / o.Frames);

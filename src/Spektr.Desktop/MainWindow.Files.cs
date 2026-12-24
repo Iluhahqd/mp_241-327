@@ -137,7 +137,7 @@ public partial class MainWindow
             return;
 
         CommitFocusedInput();
-        args.Cancel = _fileOperation || _confirmingClose || _session.IsDirty || _settingsGate.CurrentCount == 0;
+        args.Cancel = _persist || _fileOperation || _confirmingClose || _session.IsDirty || _settingsGate.CurrentCount == 0;
         if (!args.Cancel || _fileOperation || _confirmingClose)
             return;
 
@@ -147,6 +147,7 @@ public partial class MainWindow
             if (!await ResolveUnsavedAsync())
                 return;
 
+            if (_persist) await SaveWorkspaceAsync(discard: _session.IsDirty);
             await _settingsGate.WaitAsync();
             _settingsGate.Release();
             _allowClose = true;
@@ -164,7 +165,8 @@ public partial class MainWindow
             return;
 
         CommitFocusedInput();
-        await Dialogs.ShowExportAsync(this, _session.Current);
+        if (_playing) TogglePlay();
+        await Dialogs.ShowExportAsync(this, _session.Current, _seconds);
     }
 
     internal static bool IsFileProblem(Exception error) =>
