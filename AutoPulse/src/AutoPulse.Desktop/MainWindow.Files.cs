@@ -75,6 +75,8 @@ public partial class MainWindow
     {
         ClearFilters();
         _isDemo = demo;
+        ClearStudio();
+        SwitchPage(Page.Home);
         if (!demo && path is null)
             _session.StartNew(journal);
         else

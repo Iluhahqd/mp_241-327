@@ -102,7 +102,8 @@ public partial class MainWindow
                 return;
 
             _preferences = _preferences with { Pace = pace };
-            RefreshPage();
+            RenderForecast(_session.Current);
+            if (_page == Page.Home) RenderHome(_session.Current);
             ScenarioRows.Children.OfType<Button>().FirstOrDefault(item => item.Classes.Contains("selected"))?.Focus();
             await SavePreferencesAsync();
         };
@@ -203,7 +204,7 @@ public partial class MainWindow
         var text = new TextBlock
         {
             Text = value, FontSize = size, VerticalAlignment = VerticalAlignment.Center,
-            TextTrimming = TextTrimming.CharacterEllipsis
+            TextWrapping = TextWrapping.Wrap
         };
         if (style.Length > 0)
             text.Classes.Add(style);
