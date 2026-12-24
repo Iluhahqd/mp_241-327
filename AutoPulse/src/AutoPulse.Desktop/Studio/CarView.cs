@@ -29,6 +29,7 @@ public sealed class CarView : Control
     private float _speed;
     private ulong _lastMotion;
 
+    internal BodyStyle? Body => _car?.Style;
     public event Action<string?>? Pick;
     public event Action<string?>? Hover;
     public CarView()
@@ -73,7 +74,7 @@ public sealed class CarView : Control
             3 => new(0, .065f, 1, new(0, .68f, 0)),
             4 => new(0, 1.568f, .95f, Vector3.Zero),
             5 => new(-1.57f, .31f, 1, new(-.09f, _car?.Style == BodyStyle.Crossover ? 1.26f : 1.16f, -.315f), true),
-            _ => View.Home
+            _ => _opened.Count > 0 ? View.WithOpenPanels(.72f) : View.Home
         };
         if (_car?.Style == BodyStyle.Crossover && !_goal.Inside)
             _goal = _goal with { Zoom = _goal.Zoom * .92f, Target = _goal.Target + Vector3.UnitY * .09f };
@@ -86,7 +87,18 @@ public sealed class CarView : Control
 
     public void Toggle(string key)
     {
-        if (!_opened.Remove(key)) _opened.Add(key);
+        if (!_opened.Remove(key))
+        {
+            _opened.Add(key);
+            // Для открытой панели оставляем место над крышей и со стороны петель.
+            float yaw = key switch
+            {
+                "hood" => .92f,
+                "trunk" => -.94f,
+                _ => key.EndsWith('L') ? -.42f : MathF.PI + .42f
+            };
+            _goal = View.WithOpenPanels(yaw);
+        }
         Start();
     }
 

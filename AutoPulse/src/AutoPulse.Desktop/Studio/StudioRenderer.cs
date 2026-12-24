@@ -6,6 +6,7 @@ namespace AutoPulse.Desktop.Studio;
 internal readonly record struct View(float Yaw, float Pitch, float Zoom, Vector3 Target, bool Inside = false)
 {
     public static View Home => new(.71f, .203f, 1.10f, new(.09f, .55f, 0));
+    public static View WithOpenPanels(float yaw) => new(yaw, .235f, .78f, new(0, 1.06f, 0));
     public Vector3 Axis => new(MathF.Sin(Yaw) * MathF.Cos(Pitch), MathF.Sin(Pitch), -MathF.Cos(Yaw) * MathF.Cos(Pitch));
     public Vector3 Right => new(-MathF.Cos(Yaw), 0, -MathF.Sin(Yaw));
     public Vector3 Up => Vector3.Cross(Axis, Right);

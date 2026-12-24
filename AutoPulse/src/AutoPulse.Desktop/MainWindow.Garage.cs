@@ -169,7 +169,9 @@ public partial class MainWindow
                 new GradientStop(Color.Parse(_preferences.Light ? "#CCDBEC" : "#101925"), 1)
             }
         };
+        var switchedBody = Scene.Body != body;
         Scene.Configure(body, garage.Paint, garage.Rims, _preferences.Light, marks);
+        if (switchedBody && _mode == Mode.Cabin) Scene.Preset(5);
         Scene.Select(_part, false);
         Modes.Children.Clear();
         if (inspection != null)

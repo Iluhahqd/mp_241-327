@@ -1,3 +1,4 @@
+using System.Diagnostics.Tracing;
 using AutoPulse.Core;
 using AutoPulse.Desktop;
 using Avalonia;
@@ -15,6 +16,43 @@ namespace AutoPulse.Tests;
 
 public class WorkshopTests
 {
+    private sealed class NetworkTrace : EventListener
+    {
+        public bool Requested { get; private set; }
+        protected override void OnEventSourceCreated(EventSource eventSource)
+        {
+            if (eventSource.Name == "System.Net.Http") EnableEvents(eventSource, EventLevel.Informational);
+        }
+
+        protected override void OnEventWritten(EventWrittenEventArgs eventData)
+        {
+            if (eventData.EventName == "RequestStart") Requested = true;
+        }
+    }
+
+    [AvaloniaFact]
+    public void GarageAndQuizDoNotMakeHttpRequests()
+    {
+        using var trace = new NetworkTrace();
+        var window = new MainWindow(new Preferences(), _ => Task.CompletedTask);
+        window.Show();
+        try
+        {
+            Click(window, "Салон");
+            Click(window, "Руль");
+            Click(window, "Повреждения");
+            Click(window, "Обслуживание");
+            Click(window.FindControl<Button>("SafetyNav")!);
+            Click(window, "Двигатель");
+            Click(window, "Давление масла");
+            Click(window, "Да");
+            window.UpdateLayout();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Assert.False(trace.Requested);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public async Task RepairAndInspectionReportsKeepPricesSeparate()
     {
