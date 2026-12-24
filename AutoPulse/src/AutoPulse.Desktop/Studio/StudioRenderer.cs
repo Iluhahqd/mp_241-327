@@ -1,0 +1,174 @@
+using System.Numerics;
+using AutoPulse.Core;
+
+namespace AutoPulse.Desktop.Studio;
+
+internal readonly record struct View(float Yaw, float Pitch, float Zoom, Vector3 Target, bool Inside = false)
+{
+    public static View Home => new(.79f, .207f, 1, new(.12f, .56f, 0));
+    public Vector3 Axis => new(MathF.Sin(Yaw) * MathF.Cos(Pitch), MathF.Sin(Pitch), -MathF.Cos(Yaw) * MathF.Cos(Pitch));
+    public Vector3 Right => new(-MathF.Cos(Yaw), 0, -MathF.Sin(Yaw));
+    public Vector3 Up => Vector3.Cross(Axis, Right);
+}
+
+// Растеризация в обычный буфер памяти работает и без WebView, драйвера OpenGL и сети.
+internal sealed class StudioRenderer(int width, int height)
+{
+    public readonly int Width = width, Height = height;
+    public readonly int[] Pixels = new int[width * height];
+    private readonly float[] _depth = new float[width * height];
+    private readonly int[] _hits = new int[width * height];
+    private readonly Vertex[] _vertices = new Vertex[8192];
+    private readonly record struct Vertex(Vector3 Screen, Vector3 Color);
+    private CarModel? _model;
+
+    public string? Hit(int x, int y) => x < 0 || y < 0 || x >= Width || y >= Height || _hits[y * Width + x] == 0
+        ? null : _model!.Meshes[_hits[y * Width + x] - 1].Key;
+
+    public void Draw(CarModel model, View view, Vector3 paint, Vector3 rims, Dictionary<string, float> openings,
+        Dictionary<string, Vector3> marks, string? active, string? hover, bool light, bool detailed)
+    {
+        _model = model;
+        Array.Clear(_depth);
+        Array.Clear(_hits);
+        Array.Clear(Pixels);
+        var axis = view.Axis;
+        var right = view.Right;
+        var up = view.Up;
+        float focal = view.Inside ? Height * .69f * view.Zoom : Math.Min(Width * 1.41f, Height * 2.85f) * view.Zoom;
+        var eye = view.Inside ? view.Target : view.Target + axis * 8.8f;
+
+        Vector3 Project(Vector3 point)
+        {
+            var delta = point - eye;
+            float inverse = 1 / Vector3.Dot(-axis, delta);
+            return new Vector3(.5f * Width + Vector3.Dot(right, delta) * inverse * focal,
+                .5f * Height - Vector3.Dot(up, delta) * inverse * focal, inverse);
+        }
+
+        if (!view.Inside)
+        {
+            var floor = Project(new Vector3(0, 0, 0));
+            float rx = focal / 8.8f * (1.27f + 1.16f * MathF.Abs(MathF.Cos(view.Yaw)));
+            float ry = focal / 8.8f * (.28f + MathF.Abs(axis.Y) * 1.63f);
+            float tilt = MathF.Sin(view.Yaw * 2) * axis.Y * -.56f;
+            for (var y = 0; y < Height; y++)
+            for (var x = 0; x < Width; x++)
+            {
+                var dx = (x - floor.X) / rx;
+                var dy = (y - floor.Y - tilt * (x - floor.X)) / ry;
+                var shade = Math.Clamp(1.24f - dx * dx - dy * dy, 0, 1);
+                Pixels[y * Width + x] = (int)(shade * shade * (light ? 95 : 194)) << 24;
+            }
+        }
+        var transforms = openings.ToDictionary(p => p.Key, p => model.Hinge(p.Key, p.Value));
+        for (int index = 0; index < model.Meshes.Length; index++)
+        {
+            var mesh = model.Meshes[index];
+            var move = transforms.TryGetValue(mesh.Parent, out var matrix);
+            var color = mesh.Material switch { "paint" => paint, "rim" => rims, _ => mesh.Color };
+            if (marks.TryGetValue(mesh.Key, out var mark))
+                color = Vector3.Lerp(color, mark, .77f);
+            if (mesh.Key == active || mesh.Key == hover)
+                color = Vector3.Lerp(color, new Vector3(32, 209, 255), mesh.Key == active ? .64f : .34f);
+
+            for (int i = 0; i < mesh.Positions.Length; i++)
+            {
+                var position = mesh.Positions[i];
+                var normal = mesh.Normals[i];
+                if (move)
+                {
+                    position = Vector3.Transform(position, matrix);
+                    normal = Vector3.TransformNormal(normal, matrix);
+                }
+                var screen = Project(position);
+                var lighting = Shade(mesh.Material, color, normal, position, Vector3.Normalize(eye - position), light);
+                _vertices[i] = new Vertex(screen, lighting);
+            }
+
+            var ids = mesh.Indices;
+            for (int i = 0; i < ids.Length; i += 3)
+                Triangle(_vertices[ids[i]], _vertices[ids[i + 1]], _vertices[ids[i + 2]], index + 1);
+        }
+
+        if (detailed && !view.Inside && view.Pitch is > .02f and < .56f)
+            FloorReflection();
+    }
+
+    private void FloorReflection()
+    {
+        for (int x = 0; x < Width; x++)
+        {
+            int bottom = Height - 1;
+            while (bottom > 0 && _hits[bottom * Width + x] == 0) bottom--;
+            for (int i = 1; i < Height * .19f && bottom + i < Height && bottom >= i; i++)
+            {
+                int source = (bottom - i) * Width + x;
+                if (_hits[source] == 0) continue;
+                int target = (bottom + i) * Width + x;
+                var scale = .145f * MathF.Pow(1 - i / (Height * .19f), 2);
+                int c = Pixels[source];
+                Pixels[target] = Math.Max(Pixels[target] >>> 24, (int)(scale * 255)) << 24
+                    | (int)((c >> 16 & 255) * scale) << 16 | (int)((c >> 8 & 255) * scale) << 8 | (int)((c & 255) * scale);
+            }
+        }
+    }
+
+    private static Vector3 Shade(string material, Vector3 color, Vector3 n, Vector3 point, Vector3 view, bool light)
+    {
+        if (material is "led" or "ice" or "amber") return color;
+        if (Vector3.Dot(n, view) < 0) n = -n;
+        float diffuse = Math.Clamp(.53f + .45f * n.Y + .19f * n.X - .12f * n.Z, .26f, 1.15f);
+        if (material == "tire") return color * (.5f + diffuse);
+        if (material is "black" or "dark" or "seat" or "trim") return color * (diffuse + .27f);
+
+        // Длинные софтбоксы отражаются в лаке по мере поворота поверхности к камере.
+        var ray = Vector3.Reflect(-view, n);
+        float horizon = ray.Y + point.Y * .12f;
+        float fresnel = 1 - Math.Clamp(Vector3.Dot(n, view), 0, 1);
+        float band = Math.Clamp(1 - MathF.Abs(horizon - .45f + .12f * ray.X) * 8, 0, 1);
+        float top = Math.Clamp(1 - MathF.Abs(horizon - 1 + .28f * ray.Z) * 6, 0, 1);
+        float edge = Math.Clamp(1 - MathF.Abs(ray.X + .58f + .08f * point.Z) * 12, 0, 1);
+        float spec = 82 * band + 74 * top + 50 * edge + 62 * fresnel * fresnel;
+        if (material == "glass") spec = spec * .48f + (light ? 12 : 0);
+        if (material == "paint") diffuse *= horizon is > -.24f and < .18f ? .66f : 1.02f;
+        if (material is "rim" or "chrome") diffuse = diffuse * .95f + ray.Y * .28f;
+        if (material == "red") return color * (.69f + .55f * diffuse) + new Vector3(spec * .25f);
+        return color * diffuse + new Vector3(.84f, .93f, 1) * spec;
+    }
+
+    // Одновременно с глубиной записываем номер видимого треугольника по его сетке.
+    // При выборе мышью потребуется ровно одно чтение, даже если панели перекрываются.
+    private void Triangle(in Vertex a, in Vertex b, in Vertex c, int id)
+    {
+        var p = a.Screen;
+        var q = b.Screen;
+        var r = c.Screen;
+        if (p.Z <= 0 || q.Z <= 0 || r.Z <= 0 || Math.Max(p.Z, Math.Max(q.Z, r.Z)) > 32) return;
+        var low = Vector3.Min(p, Vector3.Min(q, r));
+        var high = Vector3.Max(p, Vector3.Max(q, r));
+        int left = Math.Max((int)MathF.Ceiling(low.X), 0), right = Math.Min((int)high.X, Width - 1);
+        int top = Math.Max((int)MathF.Ceiling(low.Y), 0), bottom = Math.Min((int)high.Y, Height - 1);
+        if (left > right || top > bottom) return;
+        var u = q - p;
+        var v = r - p;
+        float det = u.X * v.Y - u.Y * v.X;
+        if (Math.Abs(det) < .00001f) return;
+        for (int y = top; y <= bottom; y++)
+        {
+            float m = ((left - p.X) * v.Y - (y - p.Y) * v.X) / det;
+            float n = ((y - p.Y) * u.X - (left - p.X) * u.Y) / det;
+            for (int x = left; x <= right; x++, m += v.Y / det, n -= u.Y / det)
+            {
+                if (m < -.00001f || n < -.00001f || m + n > 1.00001f) continue;
+                int at = y * Width + x;
+                float depth = p.Z + m * u.Z + n * v.Z;
+                if (depth <= _depth[at]) continue;
+                _depth[at] = depth;
+                _hits[at] = id;
+                var rgb = Vector3.Clamp(a.Color + m * (b.Color - a.Color) + n * (c.Color - a.Color), Vector3.Zero, new Vector3(255));
+                Pixels[at] = unchecked((int)0xff000000) | (int)rgb.X << 16 | (int)rgb.Y << 8 | (int)rgb.Z;
+            }
+        }
+    }
+}
