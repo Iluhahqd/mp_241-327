@@ -1,6 +1,10 @@
 namespace AutoPulse.Core;
 
-public record Part(string Key, string Name, string Location, string Purpose);
+public record Part(string Key, string Name, string Location, string Purpose)
+{
+    public bool InCabin => Key is "dash" or "seats" or "steering" or "console" or "trimL" or "trimR"
+        or "seatL" or "seatR" or "insideMirror" or "floor";
+}
 
 public static class Parts
 {
@@ -18,7 +22,17 @@ public static class Parts
         new("engine", "Двигатель", "Под капотом", "Передаёт крутящий момент трансмиссии."),
         new("steering", "Руль", "Перед водителем", "Задаёт направление движения."),
         new("dash", "Приборная панель", "Перед водителем", "Показывает параметры автомобиля и предупреждения."),
-        new("seats", "Сиденья", "Салон", "Поддерживают водителя и пассажиров."),
+        new("seats", "Задние сиденья", "Второй ряд", "Поддерживают пассажиров заднего ряда."),
+        new("seatL", "Водительское сиденье", "Впереди слева", "Позволяет настроить посадку за рулём."),
+        new("seatR", "Пассажирское сиденье", "Впереди справа", "Поддерживает переднего пассажира."),
+        new("insideMirror", "Салонное зеркало", "Над приборной панелью", "Помогает следить за дорогой позади автомобиля."),
+        new("floor", "Пол салона", "Под сиденьями", "Служит основанием для сидений и напольного покрытия."),
+        new("cargo", "Багажное отделение", "Под крышкой багажника", "Вмещает и удерживает багаж."),
+        new("badge", "Передняя эмблема", "Спереди по центру", "Обозначает марку автомобиля."),
+        new("grille", "Решётка радиатора", "Спереди", "Закрывает воздухозаборник и защищает элементы охлаждения."),
+        new("plateF", "Передний номер", "Спереди", "Регистрационный знак и его крепление."),
+        new("plateB", "Задний номер", "Сзади", "Регистрационный знак и его крепление."),
+        new("wipers", "Стеклоочиститель", "У кромки стекла", "Убирает воду и грязь со стекла."),
         new("console", "Центральная консоль", "Между передними сиденьями", "Объединяет органы управления."),
         new("trimL", "Левые дверные карты", "В салоне слева", "Закрывают механизмы дверей."),
         new("trimR", "Правые дверные карты", "В салоне справа", "Закрывают механизмы дверей.")
@@ -31,6 +45,8 @@ public static class Parts
         yield return new("light" + key, "Фара " + feminine, front, "Освещает дорогу в темноте.");
         yield return new("lamp" + key, "Задний " + masculine + " фонарь", rear, "Обозначает габарит и предупреждает о торможении.");
         yield return new("mirror" + key, "Зеркало " + neuter, front, "Помогает контролировать соседнюю полосу.");
+        yield return new("sill" + key, "Порог " + masculine, "Под дверями " + side, "Защищает нижнюю кромку дверного проёма.");
+        yield return new("fog" + key, "Противотуманная фара " + feminine, front, "Освещает дорогу под основным световым пучком.");
         foreach (var isFront in new[] { true, false })
         {
             var suffix = (isFront ? "F" : "B") + key;
@@ -39,6 +55,10 @@ public static class Parts
             yield return new("door" + suffix, (isFront ? "Передняя " : "Задняя ") + feminine + " дверь", location, "Обеспечивает доступ в салон.");
             yield return new("glass" + suffix, prefix + " стекло", location, "Обеспечивает боковой обзор.");
             yield return new("wing" + suffix, prefix + " крыло", location, "Закрывает колёсную арку.");
+            var row = isFront ? "передней" : "задней";
+            var hand = key == "L" ? "левой" : "правой";
+            yield return new("handle" + suffix, $"Ручка {row} {hand} двери", location, "Позволяет открыть дверь снаружи.");
+            yield return new("rim" + suffix, $"Диск {(isFront ? "переднего" : "заднего")} {(key == "L" ? "левого" : "правого")} колеса", location, "Соединяет шину со ступицей.");
             yield return new("wheel" + suffix, prefix + " колесо", location, "Передаёт силы разгона, торможения и поворота на дорогу.");
         }
     }

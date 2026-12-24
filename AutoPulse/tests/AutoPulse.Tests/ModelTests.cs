@@ -18,7 +18,8 @@ public sealed class ModelTests
         foreach (var style in Enum.GetValues<BodyStyle>())
         {
             var model = CarModel.Load(style);
-            Assert.Equal(Parts.All.Select(p => p.Key).Order(), model.Centers.Keys.Order());
+            Assert.All(model.Centers.Keys, key => Assert.Equal(key, Parts.Get(key).Key));
+            Assert.True(model.Centers.Count >= 36);
             Assert.All(model.Meshes, m => Assert.True(m.Positions.Length <= 8192 && m.Indices.Max() < m.Positions.Length));
             var views = new[] { View.Home, View.Home with { Yaw = 0 }, View.Home with { Yaw = 2.3f },
                 View.Home with { Pitch = 1.57f, Yaw = 0 }, new View(-1.57f, .31f, 1, new(-.12f, 1.18f, -.315f), true) };
@@ -43,7 +44,7 @@ public sealed class ModelTests
                 for (int x = 0; x < renderer.Width; x += 2)
                     if (renderer.Hit(x, y) is { } hit) hits.Add(hit);
             }
-            Assert.Empty(Parts.All.Select(part => part.Key).Except(hits));
+            Assert.Empty(model.Centers.Keys.Except(hits));
             Assert.Equal("Передняя левая дверь", Parts.Get("doorFL").Name);
             Assert.True(model.Centers["wheelFL"].X > 0 && model.Centers["wheelFL"].Z < 0);
             Assert.True(model.Centers["wheelBR"].X < 0 && model.Centers["wheelBR"].Z > 0);

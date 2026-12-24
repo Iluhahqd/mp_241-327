@@ -30,6 +30,7 @@ public sealed class CarView : Control
     private ulong _lastMotion;
 
     internal BodyStyle? Body => _car?.Style;
+    internal bool HasPart(string key) => _car?.Centers.ContainsKey(key) == true;
     public event Action<string?>? Pick;
     public event Action<string?>? Hover;
     public CarView()
@@ -107,8 +108,8 @@ public sealed class CarView : Control
         _selected = key;
         Redraw();
         if (!focus || _car is null || key is null) return;
-        var center = _car.Centers[key];
-        if (key is "steering" or "dash" or "seats" or "console" or "trimL" or "trimR")
+        if (!_car.Centers.TryGetValue(key, out var center)) return;
+        if (Parts.Get(key).InCabin)
         {
             Preset(5);
             _goal = _goal with { Yaw = key switch

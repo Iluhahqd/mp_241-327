@@ -45,8 +45,7 @@ public partial class MainWindow
         {
             panel.Add(Heading(Inspection is null ? "Каталог деталей" : "Карта осмотра"));
             panel.Add(Text("Выберите на модели или в списке", "muted", 12));
-            foreach (var part in Parts.All.Where(p => _mode != Mode.Cabin ||
-                         p.Key is "dash" or "seats" or "steering" or "console" or "trimL" or "trimR"))
+            foreach (var part in Parts.All.Where(p => Scene.HasPart(p.Key) && (_mode != Mode.Cabin || p.InCabin)))
                 panel.Add(Link(part.Name, () => PickPart(part.Key), "navigation"));
             return;
         }
