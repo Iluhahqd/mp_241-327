@@ -18,6 +18,7 @@ internal sealed class StudioRenderer(int width, int height)
     public readonly int Width = width, Height = height;
     public readonly int[] Pixels = new int[width * height];
     private readonly float[] _depth = new float[width * height];
+    private readonly int[] _opaque = new int[width * height];
     private readonly int[] _hits = new int[width * height];
     private Vertex[] _vertices = [];
     private readonly record struct Vertex(Vector3 Screen, Vector3 Color, Vector2 UV);
@@ -63,16 +64,21 @@ internal sealed class StudioRenderer(int width, int height)
             }
         }
         var transforms = openings.ToDictionary(p => p.Key, p => model.Hinge(p.Key, p.Value));
+        bool glassPass = false;
         for (int index = 0; index < model.Meshes.Length; index++)
         {
             var mesh = model.Meshes[index];
+            if (!glassPass && mesh.Material == "glass")
+            {
+                // Один слой тонировки, даже когда стекло имеет две стороны.
+                Pixels.CopyTo(_opaque, 0);
+                glassPass = true;
+            }
             if (_vertices.Length < mesh.Positions.Length) _vertices = new Vertex[mesh.Positions.Length];
             var move = transforms.TryGetValue(mesh.Parent, out var matrix);
             var color = mesh.Material switch { "paint" => paint, "rim" => rims, _ => mesh.Color };
             if (marks.TryGetValue(mesh.Key, out var mark))
                 color = Vector3.Lerp(color, mark, .77f);
-            if (mesh.Key == active || mesh.Key == hover)
-                color = Vector3.Lerp(color, new Vector3(32, 209, 255), mesh.Key == active ? .64f : .34f);
 
             for (int i = 0; i < mesh.Positions.Length; i++)
             {
@@ -95,6 +101,46 @@ internal sealed class StudioRenderer(int width, int height)
 
         if (detailed && !view.Inside && view.Pitch is > .02f and < .56f)
             FloorReflection();
+        if (active != null || hover != null) Outline(model, active, hover);
+    }
+
+    // Сравниваем ключи видимых деталей. Швы между материалами одной панели
+    // не дают лишних линий, а соседние детали и отражение остаются нетронутыми.
+    private void Outline(CarModel model, string? active, string? hover)
+    {
+        Span<byte> state = stackalloc byte[model.Meshes.Length + 1];
+        state[0] = 0;
+        for (int i = 0; i < model.Meshes.Length; i++)
+        {
+            var key = model.Meshes[i].Key;
+            state[i + 1] = key == hover ? (byte)2 : key == active ? (byte)1 : (byte)0;
+        }
+
+        int stroke = Math.Clamp((int)MathF.Round(Height / 220f), 2, 5);
+        for (int y = 0; y < Height; y++)
+        for (int x = 0; x < Width; x++)
+        {
+            int at = y * Width + x;
+            byte kind = state[_hits[at]];
+            if (kind == 0) continue;
+            int distance = 1;
+            for (; distance <= stroke * 2; distance++)
+            {
+                int step = distance * Width;
+                if ((x >= distance && state[_hits[at - distance]] != kind) ||
+                    (x + distance < Width && state[_hits[at + distance]] != kind) ||
+                    (y >= distance && state[_hits[at - step]] != kind) ||
+                    (y + distance < Height && state[_hits[at + step]] != kind)) break;
+            }
+
+            int rgb = Pixels[at];
+            var baseColor = new Vector3(rgb >> 16 & 255, rgb >> 8 & 255, rgb & 255);
+            var accent = kind == 2 ? new Vector3(71, 238, 255) : new Vector3(62, 182, 255);
+            float weight = distance <= stroke ? .96f : distance <= 2 * stroke
+                ? .55f - .28f * (distance - stroke) / stroke : kind == 2 ? .08f : .23f;
+            var result = Vector3.Lerp(baseColor, distance == 1 ? new Vector3(205, 255, 255) : accent, weight);
+            Pixels[at] = unchecked((int)0xff000000) | (int)result.X << 16 | (int)result.Y << 8 | (int)result.Z;
+        }
     }
 
     private void FloorReflection()
@@ -108,7 +154,7 @@ internal sealed class StudioRenderer(int width, int height)
                 int source = (bottom - i) * Width + x;
                 if (_hits[source] == 0) continue;
                 int target = (bottom + i) * Width + x;
-                var scale = .145f * MathF.Pow(1 - i / (Height * .19f), 2);
+                var scale = .098f * MathF.Pow(1 - i / (Height * .19f), 2);
                 int c = Pixels[source];
                 Pixels[target] = Math.Max(Pixels[target] >>> 24, (int)(scale * 255)) << 24
                     | (int)((c >> 16 & 255) * scale) << 16 | (int)((c >> 8 & 255) * scale) << 8 | (int)((c & 255) * scale);
@@ -133,7 +179,7 @@ internal sealed class StudioRenderer(int width, int height)
         float band = Math.Clamp(1 - MathF.Abs(horizon - .45f + .12f * ray.X) * 8, 0, 1);
         float top = Math.Clamp(1 - MathF.Abs(horizon - 1 + .28f * ray.Z) * 6, 0, 1);
         float edge = Math.Clamp(1 - MathF.Abs(ray.X + .58f + .08f * point.Z) * 12, 0, 1);
-        float spec = 82 * band + 74 * top + 50 * edge + 62 * fresnel * fresnel;
+        float spec = 64 * band + 58 * top + 37 * edge + 57 * fresnel * fresnel;
         if (material == "glass")
         {
             float streak = Math.Clamp(1 - MathF.Abs(.8f * ray.X + .24f * point.X - .2f) * 3.1f, 0, 1);
@@ -186,7 +232,7 @@ internal sealed class StudioRenderer(int width, int height)
                 }
                 if (opacity < 1)
                 {
-                    int behind = Pixels[at];
+                    int behind = _opaque[at];
                     var background = (behind >>> 24) < 255
                         ? (opacity < .5f ? new Vector3(142, 166, 186) : new Vector3(39, 49, 66))
                         : new Vector3(behind >> 16 & 255, behind >> 8 & 255, behind & 255);
