@@ -19,6 +19,17 @@
           "--project",
           "src/Spektr.Desktop"
         ]
+      },
+      "windows": {
+        "command": "powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-File",
+          ".vscode/dotnet-win.ps1",
+          "run",
+          "--project",
+          "src/Spektr.Desktop"
+        ]
       }
     },
     {
@@ -35,6 +46,45 @@
         "args": [
           ".vscode/dotnet-mac.sh",
           "test",
+          "Spektr.slnx"
+        ]
+      },
+      "windows": {
+        "command": "powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-File",
+          ".vscode/dotnet-win.ps1",
+          "test",
+          "Spektr.slnx"
+        ]
+      }
+    },
+    {
+      "label": "Спектр · сборка",
+      "type": "process",
+      "command": "dotnet",
+      "args": [
+        "build",
+        "Spektr.slnx"
+      ],
+      "problemMatcher": "$msCompile",
+      "group": "build",
+      "osx": {
+        "command": "/bin/sh",
+        "args": [
+          ".vscode/dotnet-mac.sh",
+          "build",
+          "Spektr.slnx"
+        ]
+      },
+      "windows": {
+        "command": "powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-File",
+          ".vscode/dotnet-win.ps1",
+          "build",
           "Spektr.slnx"
         ]
       }

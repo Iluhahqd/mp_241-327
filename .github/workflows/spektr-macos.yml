@@ -1,0 +1,59 @@
+name: Spektr macOS
+on:
+  push:
+    branches: [autopulse-studio, main]
+    paths:
+      - 'src/**'
+      - 'tests/**'
+      - 'tools/macos/**'
+      - 'Run.command'
+      - '*.props'
+      - 'global.json'
+      - '*.slnx'
+      - '.vscode/dotnet-mac.sh'
+      - '.github/workflows/spektr-macos.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: ${{ matrix.runner }} / ${{ matrix.rid }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-26
+            rid: osx-arm64
+          - runner: macos-15-intel
+            rid: osx-x64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Test Spektr
+        run: |
+          test -x Run.command
+          /bin/sh -n Run.command
+          /bin/sh .vscode/dotnet-mac.sh test Spektr.slnx -c Release
+      - name: Build app and verify signature
+        run: tools/macos/package.sh ${{ matrix.rid }}
+      - name: Open the packaged app and check the main window
+        run: |
+          dest=$(mktemp -d "$RUNNER_TEMP/Spektr test.XXXXXXXX")
+          ditto -x -k "bin/macos/Spektr-${{ matrix.rid }}.zip" "$dest"
+          codesign --verify --deep --strict "$dest/Spektr.app"
+          open -n "$dest/Spektr.app"
+          xcrun swift tools/macos/check-window.swift "$dest/Spektr.app"
+      - uses: actions/upload-artifact@v7
+        with:
+          path: bin/macos/Spektr-${{ matrix.rid }}.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 30
