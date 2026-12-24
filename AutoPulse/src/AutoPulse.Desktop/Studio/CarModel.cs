@@ -3,11 +3,34 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using AutoPulse.Core;
 using Avalonia.Platform;
+using SkiaSharp;
 
 namespace AutoPulse.Desktop.Studio;
 
 internal record Mesh(string Key, string Parent, string Material, Vector3 Color,
-    Vector3[] Positions, Vector3[] Normals, int[] Indices);
+    Vector3[] Positions, Vector3[] Normals, int[] Indices, Vector2[]? UV, Texture? Map);
+
+internal sealed class Texture
+{
+    private readonly int _width, _height;
+    private readonly SKColor[] _pixels;
+
+    public Vector3 Sample(Vector2 uv)
+    {
+        int x = (int)((uv.X - MathF.Floor(uv.X)) * _width);
+        int y = (int)((uv.Y - MathF.Floor(uv.Y)) * _height);
+        var c = _pixels[Math.Min(y, _height - 1) * _width + Math.Min(x, _width - 1)];
+        return new(c.Red / 255f, c.Green / 255f, c.Blue / 255f);
+    }
+
+    public Texture(ReadOnlySpan<byte> data)
+    {
+        using var bitmap = SKBitmap.Decode(data.ToArray());
+        _width = bitmap.Width;
+        _height = bitmap.Height;
+        _pixels = bitmap.Pixels;
+    }
+}
 
 internal sealed class CarModel
 {
@@ -45,6 +68,17 @@ internal sealed class CarModel
             return MemoryMarshal.Cast<byte, T>(bytes).ToArray();
         }
 
+        var textures = new List<Texture>();
+        if (root.TryGetProperty("textures", out var images))
+        {
+            foreach (var image in images.EnumerateArray())
+            {
+                var source = root.GetProperty("images")[image.GetProperty("source").GetInt32()];
+                var view = root.GetProperty("bufferViews")[source.GetProperty("bufferView").GetInt32()];
+                textures.Add(new Texture(data.AsSpan(view.GetProperty("byteOffset").GetInt32(), view.GetProperty("byteLength").GetInt32())));
+            }
+        }
+
         var meshes = new List<Mesh>();
         foreach (var mesh in root.GetProperty("meshes").EnumerateArray())
         {
@@ -55,14 +89,19 @@ internal sealed class CarModel
             {
                 var attributes = primitive.GetProperty("attributes");
                 var material = root.GetProperty("materials")[primitive.GetProperty("material").GetInt32()];
-                var rgb = material.GetProperty("pbrMetallicRoughness").GetProperty("baseColorFactor");
+                var pbr = material.GetProperty("pbrMetallicRoughness");
+                var rgb = pbr.GetProperty("baseColorFactor");
+                var texture = pbr.TryGetProperty("baseColorTexture", out var map)
+                    ? textures[map.GetProperty("index").GetInt32()] : null;
                 meshes.Add(new Mesh(keys[0], keys[^1], material.GetProperty("name").GetString()!,
                     new Vector3(rgb[0].GetSingle(), rgb[1].GetSingle(), rgb[2].GetSingle()) * 255,
                     Read<Vector3>(attributes.GetProperty("POSITION")), Read<Vector3>(attributes.GetProperty("NORMAL")),
-                    Read<int>(primitive.GetProperty("indices"))));
+                    Read<int>(primitive.GetProperty("indices")),
+                    texture == null ? null : Read<Vector2>(attributes.GetProperty("TEXCOORD_0")), texture));
             }
         }
-        Meshes = meshes.ToArray();
+        // Стёкла рисуются после всех непрозрачных поверхностей салона.
+        Meshes = meshes.OrderBy(m => m.Material == "glass").ToArray();
         Centers = Meshes.GroupBy(m => m.Key).ToDictionary(g => g.Key, g =>
         {
             var points = g.SelectMany(m => m.Positions).ToArray();

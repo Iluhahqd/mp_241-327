@@ -20,7 +20,7 @@ public sealed class ModelTests
             var model = CarModel.Load(style);
             Assert.All(model.Centers.Keys, key => Assert.Equal(key, Parts.Get(key).Key));
             Assert.True(model.Centers.Count >= 36);
-            Assert.All(model.Meshes, m => Assert.True(m.Positions.Length <= 8192 && m.Indices.Max() < m.Positions.Length));
+            Assert.All(model.Meshes, m => Assert.True(m.Positions.Length == m.Normals.Length && m.Indices.Max() < m.Positions.Length));
             var views = new[] { View.Home, View.Home with { Yaw = 0 }, View.Home with { Yaw = 2.3f },
                 View.Home with { Pitch = 1.57f, Yaw = 0 }, new View(-1.57f, .31f, 1, new(-.12f, 1.18f, -.315f), true) };
             var hits = new HashSet<string>();

@@ -19,8 +19,8 @@ internal sealed class StudioRenderer(int width, int height)
     public readonly int[] Pixels = new int[width * height];
     private readonly float[] _depth = new float[width * height];
     private readonly int[] _hits = new int[width * height];
-    private readonly Vertex[] _vertices = new Vertex[8192];
-    private readonly record struct Vertex(Vector3 Screen, Vector3 Color);
+    private Vertex[] _vertices = [];
+    private readonly record struct Vertex(Vector3 Screen, Vector3 Color, Vector2 UV);
     private CarModel? _model;
 
     public string? Hit(int x, int y) => x < 0 || y < 0 || x >= Width || y >= Height || _hits[y * Width + x] == 0
@@ -66,6 +66,7 @@ internal sealed class StudioRenderer(int width, int height)
         for (int index = 0; index < model.Meshes.Length; index++)
         {
             var mesh = model.Meshes[index];
+            if (_vertices.Length < mesh.Positions.Length) _vertices = new Vertex[mesh.Positions.Length];
             var move = transforms.TryGetValue(mesh.Parent, out var matrix);
             var color = mesh.Material switch { "paint" => paint, "rim" => rims, _ => mesh.Color };
             if (marks.TryGetValue(mesh.Key, out var mark))
@@ -84,12 +85,12 @@ internal sealed class StudioRenderer(int width, int height)
                 }
                 var screen = Project(position);
                 var lighting = Shade(mesh.Material, color, normal, position, Vector3.Normalize(eye - position), light);
-                _vertices[i] = new Vertex(screen, lighting);
+                _vertices[i] = new Vertex(screen, lighting, mesh.UV is null ? default : mesh.UV[i] * screen.Z);
             }
 
             var ids = mesh.Indices;
             for (int i = 0; i < ids.Length; i += 3)
-                Triangle(_vertices[ids[i]], _vertices[ids[i + 1]], _vertices[ids[i + 2]], index + 1);
+                Triangle(_vertices[ids[i]], _vertices[ids[i + 1]], _vertices[ids[i + 2]], index + 1, mesh.Map, mesh.Material == "glass" ? (view.Inside ? .18f : .67f) : 1);
         }
 
         if (detailed && !view.Inside && view.Pitch is > .02f and < .56f)
@@ -117,9 +118,11 @@ internal sealed class StudioRenderer(int width, int height)
 
     private static Vector3 Shade(string material, Vector3 color, Vector3 n, Vector3 point, Vector3 view, bool light)
     {
-        if (material is "led" or "ice" or "amber") return color;
+        if (material is "led" or "ice" or "amber" or "display") return color;
         if (Vector3.Dot(n, view) < 0) n = -n;
         float diffuse = Math.Clamp(.53f + .45f * n.Y + .19f * n.X - .12f * n.Z, .26f, 1.15f);
+        if (material.StartsWith("fabric", StringComparison.Ordinal) || material is "cloth" or "white" or "wood")
+            return color * (.42f + .74f * diffuse);
         if (material == "tire") return color * (.5f + diffuse);
         if (material is "black" or "dark" or "seat" or "trim") return color * (diffuse + .27f);
 
@@ -148,7 +151,7 @@ internal sealed class StudioRenderer(int width, int height)
 
     // Одновременно с глубиной записываем номер видимого треугольника по его сетке.
     // При выборе мышью потребуется ровно одно чтение, даже если панели перекрываются.
-    private void Triangle(in Vertex a, in Vertex b, in Vertex c, int id)
+    private void Triangle(in Vertex a, in Vertex b, in Vertex c, int id, Texture? map, float opacity)
     {
         var p = a.Screen;
         var q = b.Screen;
@@ -176,6 +179,19 @@ internal sealed class StudioRenderer(int width, int height)
                 _depth[at] = depth;
                 _hits[at] = id;
                 var rgb = Vector3.Clamp(a.Color + m * (b.Color - a.Color) + n * (c.Color - a.Color), Vector3.Zero, new Vector3(255));
+                if (map is not null)
+                {
+                    var uv = (a.UV + m * (b.UV - a.UV) + n * (c.UV - a.UV)) / depth;
+                    rgb *= map.Sample(uv);
+                }
+                if (opacity < 1)
+                {
+                    int behind = Pixels[at];
+                    var background = (behind >>> 24) < 255
+                        ? (opacity < .5f ? new Vector3(142, 166, 186) : new Vector3(39, 49, 66))
+                        : new Vector3(behind >> 16 & 255, behind >> 8 & 255, behind & 255);
+                    rgb = Vector3.Lerp(background, rgb, opacity);
+                }
                 Pixels[at] = unchecked((int)0xff000000) | (int)rgb.X << 16 | (int)rgb.Y << 8 | (int)rgb.Z;
             }
         }
