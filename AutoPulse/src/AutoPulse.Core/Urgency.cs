@@ -25,9 +25,12 @@ public static class Urgency
 
     public static Advice Evaluate(Symptom rule, bool? confirmed, bool? danger)
     {
-        if (danger == true || confirmed == true && rule.Critical)
-            return new Advice("Критично", confirmed == true ? rule.Reason : "Есть признаки непосредственной опасности.",
-                Stop + " " + (confirmed == true ? rule.Action : "При угрозе жизни обратитесь в экстренные службы."), true);
+        if (danger == true)
+            return new Advice("Критично", "Есть признаки непосредственной опасности.",
+                Stop + " При угрозе жизни обратитесь в экстренные службы.", true);
+
+        if (confirmed == true && rule.Critical)
+            return new Advice("Критично", rule.Reason, Stop + " " + rule.Action, true);
 
         if (confirmed != true || danger is null)
             return new Advice("Недостаточно данных", "Нельзя исключить опасную неисправность.", Stop, true);

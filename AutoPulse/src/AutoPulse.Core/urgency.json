@@ -18,8 +18,8 @@
     "critical": true,
     "reason": "Возможны пропуски зажигания и перегрев нейтрализатора.",
     "action": "Не разгоняйтесь. После остановки заглушите мотор и организуйте диагностику.",
-    "source": "Ford · Индикация неисправностей",
-    "url": "https://www.fordservicecontent.com/Ford_Content/Catalog/owner_information/FIESTAWT.pdf#page=44"
+    "source": "The AA · Индикатор двигателя",
+    "url": "https://www.theaa.com/breakdown-cover/advice/engine-management-light"
   },
   {
     "category": "Тормозная система",
@@ -84,8 +84,8 @@
     "critical": false,
     "reason": "Недостаточная видимость ухудшает безопасность, особенно ночью.",
     "action": "Проверьте освещение на стоянке с помощником. Восстановите свет перед поездкой.",
-    "source": "Ford · Индикация неисправностей",
-    "url": "https://www.fordservicecontent.com/Ford_Content/Catalog/owner_information/FIESTAWT.pdf#page=44"
+    "source": "Volkswagen · Наружный свет",
+    "url": "https://www.volkswagen.co.uk/en/owners-and-services/my-car/warning-light/bulb-monitoring.html"
   },
   {
     "category": "Система охлаждения",
@@ -161,8 +161,8 @@
     "critical": false,
     "reason": "Антиблокировочная функция может быть недоступна. При красной лампе тормозов ситуация критическая.",
     "action": "Обратитесь в сервис для немедленной проверки ABS. При красном сигнале вызовите эвакуатор.",
-    "source": "Ford · Индикация неисправностей",
-    "url": "https://www.fordservicecontent.com/Ford_Content/Catalog/owner_information/FIESTAWT.pdf#page=44"
+    "source": "Volkswagen · ABS",
+    "url": "https://www.volkswagen.co.uk/en/owners-and-services/my-car/warning-light/anti-lock-brake-system.html"
   },
   {
     "category": "Индикаторы приборной панели",
@@ -172,8 +172,8 @@
     "critical": false,
     "reason": "При аварии система пассивной защиты может сработать неправильно.",
     "action": "Не разбирайте элементы SRS. Перед поездкой согласуйте проверку со специалистом.",
-    "source": "Ford · Индикация неисправностей",
-    "url": "https://www.fordservicecontent.com/Ford_Content/Catalog/owner_information/FIESTAWT.pdf#page=44"
+    "source": "Volkswagen · Подушки",
+    "url": "https://www.volkswagen.co.uk/en/owners-and-services/my-car/warning-light/airbags.html"
   },
   {
     "category": "Утечки технических жидкостей",
