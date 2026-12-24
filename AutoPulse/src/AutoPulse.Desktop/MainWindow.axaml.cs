@@ -54,9 +54,8 @@ public partial class MainWindow : Window
 
         SetTheme();
         SetUpStudio();
-        RenderForecast(_session.Current);
         SwitchPage(Page.Home);
-        Status.Text = "Для своего автомобиля нажмите «Новый». Открыть пример снова можно в левом меню.";
+        Status.Text = "Мышь — вращение   ·   Колесо — масштаб   ·   Правая кнопка — сдвиг   ·   F11 — во весь экран";
         AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Tunnel);
         Closing += OnClosing;
         _ready = true;

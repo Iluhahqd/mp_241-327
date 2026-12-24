@@ -102,8 +102,7 @@ public partial class MainWindow
                 return;
 
             _preferences = _preferences with { Pace = pace };
-            RenderForecast(_session.Current);
-            if (_page == Page.Home) RenderHome(_session.Current);
+            RefreshPage();
             ScenarioRows.Children.OfType<Button>().FirstOrDefault(item => item.Classes.Contains("selected"))?.Focus();
             await SavePreferencesAsync();
         };
@@ -147,7 +146,7 @@ public partial class MainWindow
         PlansRows.Children.Clear();
         foreach (var plan in journal.Plans)
         {
-            var detail = Detail(plan.Title,
+            var detail = Detail(plan.Part is null ? plan.Title : plan.Title + " · " + Parts.Get(plan.Part).Name,
                 $"Каждые {Labels.Period(plan)} · последнее: {Labels.Date(plan.LastDate)} / {Labels.Distance(plan.LastOdometer)}");
             var budget = Text(Labels.Money(plan.Budget), "muted");
             budget.HorizontalAlignment = HorizontalAlignment.Right;

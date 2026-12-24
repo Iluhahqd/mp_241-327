@@ -76,8 +76,9 @@ public sealed class CarView : Control
         };
         if (_car?.Style == BodyStyle.Crossover && !_goal.Inside)
             _goal = _goal with { Zoom = _goal.Zoom * .92f, Target = _goal.Target + Vector3.UnitY * .09f };
-        if (_view.Inside != _goal.Inside) _view = _goal;
-        Start();
+        if (_view.Inside != _goal.Inside || !IsLoaded) _view = _goal;
+        if (_view == _goal && _openings.Count == 0) Redraw();
+        else Start();
     }
 
     public bool Opened(string key) => _opened.Contains(key);
@@ -125,14 +126,14 @@ public sealed class CarView : Control
     private void Animate()
     {
         if (!this.IsEffectivelyVisible) { _timer.Stop(); return; }
-        bool busy = _drag;
+        bool busy = false;
         if (!_drag)
         {
             _goal = _goal with { Yaw = _goal.Yaw + _speed };
             _speed *= .87f;
         }
         float turn = MathF.IEEERemainder(_goal.Yaw - _view.Yaw, 2 * MathF.PI);
-        if (Math.Abs(turn) + Math.Abs(_speed) + Math.Abs(_goal.Zoom - _view.Zoom)
+        if (Math.Abs(turn) + (_drag ? 0 : Math.Abs(_speed)) + Math.Abs(_goal.Zoom - _view.Zoom)
             + Math.Abs(_goal.Pitch - _view.Pitch) + Vector3.Distance(_goal.Target, _view.Target) > .002f)
         {
             busy = true;

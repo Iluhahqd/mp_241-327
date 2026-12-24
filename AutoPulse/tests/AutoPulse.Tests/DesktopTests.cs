@@ -33,6 +33,7 @@ public sealed class DesktopTests
         window.Show();
         try
         {
+            Click(window.FindControl<Button>("ForecastNav")!);
             Assert.Equal(Labels.Money(14_000), window.FindControl<TextBlock>("ReserveLabel")!.Text);
             var scenarios = window.FindControl<StackPanel>("ScenarioRows")!;
             var calm = Assert.IsType<Button>(scenarios.Children[0]);

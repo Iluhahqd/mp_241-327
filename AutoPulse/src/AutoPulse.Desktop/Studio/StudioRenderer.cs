@@ -5,7 +5,7 @@ namespace AutoPulse.Desktop.Studio;
 
 internal readonly record struct View(float Yaw, float Pitch, float Zoom, Vector3 Target, bool Inside = false)
 {
-    public static View Home => new(.79f, .207f, 1, new(.12f, .56f, 0));
+    public static View Home => new(.71f, .203f, 1.10f, new(.09f, .55f, 0));
     public Vector3 Axis => new(MathF.Sin(Yaw) * MathF.Cos(Pitch), MathF.Sin(Pitch), -MathF.Cos(Yaw) * MathF.Cos(Pitch));
     public Vector3 Right => new(-MathF.Cos(Yaw), 0, -MathF.Sin(Yaw));
     public Vector3 Up => Vector3.Cross(Axis, Right);
@@ -130,8 +130,16 @@ internal sealed class StudioRenderer(int width, int height)
         float top = Math.Clamp(1 - MathF.Abs(horizon - 1 + .28f * ray.Z) * 6, 0, 1);
         float edge = Math.Clamp(1 - MathF.Abs(ray.X + .58f + .08f * point.Z) * 12, 0, 1);
         float spec = 82 * band + 74 * top + 50 * edge + 62 * fresnel * fresnel;
-        if (material == "glass") spec = spec * .48f + (light ? 12 : 0);
-        if (material == "paint") diffuse *= horizon is > -.24f and < .18f ? .66f : 1.02f;
+        if (material == "glass")
+        {
+            float streak = Math.Clamp(1 - MathF.Abs(.8f * ray.X + .24f * point.X - .2f) * 3.1f, 0, 1);
+            spec = spec * .45f + streak * 29 + 6 + (light ? 12 : 0);
+        }
+        if (material == "paint")
+        {
+            float floor = Math.Clamp(1 - MathF.Abs(horizon + .02f) * 4.8f, 0, 1);
+            diffuse *= 1.02f - .44f * floor;
+        }
         if (material is "rim" or "chrome") diffuse = diffuse * .95f + ray.Y * .28f;
         if (material == "red") return color * (.69f + .55f * diffuse) + new Vector3(spec * .25f);
         return color * diffuse + new Vector3(.84f, .93f, 1) * spec;

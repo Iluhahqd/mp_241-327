@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:AutoPulse.Desktop"
         xmlns:studio="using:AutoPulse.Desktop.Studio"
         x:Class="AutoPulse.Desktop.MainWindow"
         Title="Автопульс — журнал автомобиля"
@@ -19,7 +20,7 @@
         </StackPanel>
 
         <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Margin="13,10" Spacing="4">
+        <StackPanel Name="MenuItems" Margin="13,10" Spacing="4">
           <Button Name="HomeNav" Classes="navigation" Click="Navigate">
             <StackPanel Orientation="Horizontal" Spacing="10">
               <Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.6"
@@ -81,10 +82,10 @@
         </StackPanel>
         </ScrollViewer>
 
-        <StackPanel Grid.Row="2" Margin="14,0,14,16" Spacing="10">
-          <Border Classes="card" Padding="11,10" CornerRadius="13">
+        <StackPanel Name="MenuFooter" Grid.Row="2" Margin="14,0,14,16" Spacing="10">
+          <Border Name="CarBadge" Classes="card" Padding="11,10" CornerRadius="13">
             <StackPanel Spacing="4">
-              <TextBlock Name="CarLabel" FontSize="14" FontWeight="ExtraBold" TextTrimming="CharacterEllipsis" />
+              <TextBlock Name="CarLabel" FontSize="14" FontWeight="ExtraBold" TextWrapping="Wrap" />
               <TextBlock Name="MileageLabel" Classes="muted" FontSize="12" TextWrapping="Wrap" />
               <Button Click="RenameCar" Classes="flat" Padding="0,3" FontSize="12">Изменить авто</Button>
             </StackPanel>
@@ -122,7 +123,7 @@
               <TextBlock Name="ModelLabel" Classes="title" TextWrapping="Wrap" />
               <TextBlock Name="YearLabel" Classes="muted" FontSize="13" />
             </StackPanel>
-            <Button Grid.Column="1" Name="Look" Click="RenameCar" VerticalAlignment="Center">Настроить авто</Button>
+            <Button Grid.Column="1" Name="Look" Classes="selected" Click="RenameCar" VerticalAlignment="Center">Настроить авто</Button>
           </Grid>
           <Grid Name="StudioLayout" ColumnDefinitions="*,Auto" ColumnSpacing="0">
             <Border Name="StudioFrame" Classes="card" ClipToBounds="True">
@@ -134,7 +135,7 @@
                   </Button>
                 </Grid>
                 <Panel Grid.Row="1">
-                  <studio:CarView Name="Scene" AutomationProperties.Name="Трёхмерная модель автомобиля" />
+                  <studio:CarView Name="Scene" RenderOptions.BitmapInterpolationMode="HighQuality" AutomationProperties.Name="Трёхмерная модель автомобиля" />
                   <TextBlock Name="HoverLabel" IsHitTestVisible="False" Margin="20,8" HorizontalAlignment="Left"
                              VerticalAlignment="Top" Classes="accentText" FontWeight="Bold"/>
                 </Panel>
@@ -238,6 +239,17 @@
             </Border>
           </Grid>
           <TextBlock Classes="muted" Name="ReportHint" TextWrapping="Wrap"/>
+          <Border Name="ChartBox" Classes="card" Padding="18,15" IsVisible="False">
+            <StackPanel Spacing="10">
+              <TextBlock Text="Расходы нарастающим итогом" Classes="section"/>
+              <local:SpendingChart Name="Trend" Height="115"/>
+              <Grid ColumnDefinitions="*,*,*">
+                <TextBlock Name="FromDate" Classes="muted" FontSize="12"/>
+                <TextBlock Grid.Column="1" Name="TrendHint" HorizontalAlignment="Center" Classes="accentText" FontSize="12"/>
+                <TextBlock Grid.Column="2" Name="ThroughDate" Classes="muted" HorizontalAlignment="Right" FontSize="12"/>
+              </Grid>
+            </StackPanel>
+          </Border>
           <Border Classes="card" Padding="18,16">
             <StackPanel Spacing="10">
               <TextBlock Text="По категориям" Classes="section"/>

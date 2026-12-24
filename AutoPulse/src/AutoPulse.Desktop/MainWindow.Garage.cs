@@ -65,13 +65,23 @@ public partial class MainWindow
     private void SizeStudio()
     {
         var height = Bounds.Height > 0 ? Bounds.Height : Height;
-        StudioLayout.Height = _fullScreen ? Math.Max(400, height - 4) : Math.Clamp(height * .502, 357, 620);
+        var compact = height < 728;
+        MenuItems.Spacing = compact ? 1 : 4;
+        MenuItems.Margin = new Thickness(13, compact ? 2 : 10);
+        MenuFooter.Spacing = compact ? 3 : 10;
+        CarBadge.Padding = new Thickness(11, compact ? 3 : 10);
+        MileageLabel.IsVisible = !compact;
+        CarLabel.IsVisible = !compact;
+        foreach (var button in MenuItems.Children.OfType<Button>())
+            button.Padding = new Thickness(10, compact ? 5 : 9);
+        StudioLayout.Height = _fullScreen ? Math.Max(400, height - 4) : Math.Clamp(height * .51, 357, 620);
         PartDrawer.Width = Bounds.Width < 1110 ? 266 : 305;
     }
 
     private void ExpandStudio(object? sender, RoutedEventArgs e) => SetFullScreen(!_fullScreen);
     private void SetFullScreen(bool full)
     {
+        BodyScroll.Offset = default;
         _fullScreen = full;
         if (full) _previousState = WindowState;
         WindowState = full ? WindowState.FullScreen : _previousState;
@@ -120,6 +130,7 @@ public partial class MainWindow
         _part = key;
         Scene.Select(key);
         if (key is null) Scene.Preset(_mode == Mode.Cabin ? 5 : 0);
+        else BodyScroll.Offset = default;
         RenderDrawer(_session.Current);
     }
 
