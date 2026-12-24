@@ -7,8 +7,8 @@ namespace AutoPulse.Core;
 
 public static class JournalFile
 {
-    private const int SchemaVersion = 1;
-    private const int MaxFileSize = 12 * 1024 * 1024;
+    private const int SchemaVersion = 2;
+    private const int MaxFileSize = 64 * 1024 * 1024;
 
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
     {
@@ -22,25 +22,28 @@ public static class JournalFile
     {
         await using var stream = File.OpenRead(path);
         if (stream.Length > MaxFileSize)
-            throw new InvalidDataException("Файл журнала больше 12 МБ.");
+            throw new InvalidDataException("Файл журнала больше 64 МБ.");
 
         var document = await JsonSerializer.DeserializeAsync<Document>(stream, Options, cancellationToken);
-        if (document is null || document.Version != SchemaVersion)
+        if (document is null || document.Version is not (1 or SchemaVersion) || document.Version == SchemaVersion && document.Garage is null)
             throw new InvalidDataException("Версия файла автожурнала не поддерживается.");
         if (document.Entries is null || document.Plans is null ||
             document.Entries.Any(entry => entry is null) || document.Plans.Any(plan => plan is null))
             throw new InvalidDataException("Файл содержит неполные данные журнала.");
 
-        return new Journal(document.Car, document.Entries, document.Plans);
+        return new Journal(document.Car, document.Entries, document.Plans, document.Garage);
     }
 
     public static Task WriteAsync(string path, Journal journal, CancellationToken cancellationToken = default)
     {
-        var document = new Document(SchemaVersion, journal.Car, journal.Entries.ToArray(), journal.Plans.ToArray());
-        return AtomicTextFile.WriteAsync(path, JsonSerializer.Serialize(document, Options) + "\n", cancellationToken);
+        var document = new Document(SchemaVersion, journal.Car, journal.Entries.ToArray(), journal.Plans.ToArray(), journal.Garage);
+        var text = JsonSerializer.Serialize(document, Options) + "\n";
+        if (System.Text.Encoding.UTF8.GetByteCount(text) > MaxFileSize)
+            throw new InvalidDataException("Размер файла превышает 64 МБ.");
+        return AtomicTextFile.WriteAsync(path, text, cancellationToken);
     }
 
-    private sealed record Document(int Version, string Car, JournalEntry[] Entries, MaintenancePlan[] Plans);
+    private sealed record Document(int Version, string Car, JournalEntry[] Entries, MaintenancePlan[] Plans, Garage? Garage = null);
 }
 
 public static class AtomicTextFile
