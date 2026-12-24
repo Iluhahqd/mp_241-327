@@ -1,337 +1,761 @@
-"""Построение исходных моделей АвтоПульса. Python 3 + numpy, запуск не нужен для работы приложения."""
-from pathlib import Path
-from math import cos, sin, pi, sqrt
-from collections import defaultdict
-import struct
+"""Convert the four specified Sketchfab exports to the flat GLB subset used by AutoPulse."""
+
+import io
 import json
+import struct
+import subprocess
+import sys
+import tempfile
+from collections import defaultdict
+from pathlib import Path
+
 import numpy as np
+from geom import read, split
+from PIL import Image
 
-OUT = Path(__file__).resolve().parents[1] / 'src/AutoPulse.Desktop/Assets/Cars'
-OUT.mkdir(parents=True, exist_ok=True)
-colors = dict(paint='5695cd', rim='bac4d1', glass='25384d', chrome='c5d5e6', dark='10141d',
-              tire='181a1e', trim='252d39', seat='834833', led='e2f9ff', red='dc142e',
-              ice='1caefe', rotor='545959', lens='253347', black='07090f', amber='ffaa36')
-surfaces = defaultdict(list)
+COLORS = dict(
+    paint="6293ca",
+    rim="a2b1c0",
+    tire="1b1c21",
+    black="10121a",
+    dark="242830",
+    trim="3c4149",
+    seat="aa9078",
+    cloth="c5c0b6",
+    white="eceae2",
+    chrome="bfc9d0",
+    steel="777d83",
+    glass="213246",
+    red="b71322",
+    amber="f6a44a",
+    led="effbff",
+    ice="94dfff",
+    wood="965837",
+    plastic="454a52",
+    piano="101319",
+    leather="433531",
+    brake="b01e21",
+    rubber="191c23",
+)
 
 
-def surface(key, material, rows):
-    points = np.array(rows, dtype=float)
-    u, v = np.gradient(points, axis=(0, 1))
-    normals = np.cross(u, v)
-    norm = np.linalg.norm(normals, axis=2, keepdims=True)
-    normals /= np.maximum(norm, 1e-10)
-    normals[norm[:, :, 0] < 1e-10] = [0, 1, 0]
-    a, b = points.shape[:2]
-    grid = np.arange(a*b).reshape(a, b)[:-1, :-1].ravel()
-    indices = (grid[:, None] + [0, b, b+1, 0, b+1, 1]).ravel()
-    surfaces[key, material].append((points.reshape(-1, 3), normals.reshape(-1, 3), indices))
+class Car:
+    def __init__(self, name):
+        self.name = name
+        self.groups = defaultdict(list)
+        self.textures = {}
+        self.sources = []
 
+    def source(self, name):
+        self.d, items, self.bin = read(name)
+        self.sources.append(self.d["asset"]["extras"])
+        return items
 
-def save(name):
-    buf = bytearray()
-    views, accessors, meshes, nodes, mats = [], [], [], [], []
-    for mat, color in colors.items():
-        rgba = [int(color[i:i+2], 16)/255 for i in (0, 2, 4)] + [1]
-        mats.append(dict(name=mat, doubleSided=True, pbrMetallicRoughness=dict(
-            baseColorFactor=rgba, metallicFactor=0.75 if mat in ('rim', 'chrome', 'paint') else 0.1,
-            roughnessFactor=0.19 if mat in ('paint', 'glass', 'chrome') else 0.48)))
+    def texture(self, mat, index, limit=1024):
+        if mat in self.textures:
+            return mat
+        src = self.d["textures"][index]["source"]
+        v = self.d["bufferViews"][self.d["images"][src]["bufferView"]]
+        a = v.get("byteOffset", 0)
+        pic = Image.open(io.BytesIO(self.bin[a : a + v["byteLength"]])).convert("RGB")
+        pic.thumbnail((limit, limit))
+        file = io.BytesIO()
+        pic.save(file, "JPEG", quality=92, subsampling=0)
+        self.textures[mat] = file.getvalue()
+        return mat
 
-    def pack(array, vector):
-        data = array.astype('<f4' if vector else '<u4').tobytes()
-        views.append(dict(buffer=0, byteOffset=len(buf), byteLength=len(data)))
-        buf.extend(data)
-        accessors.append(dict(bufferView=len(views)-1, componentType=5126 if vector else 5125,
-                              count=len(array), type='VEC3' if vector else 'SCALAR',
-                              min=np.atleast_1d(array.min(axis=0)).tolist(),
-                              max=np.atleast_1d(array.max(axis=0)).tolist()))
-        return len(accessors)-1
+    def add(self, key, mat, p, n, t, uv=None):
+        if not len(t):
+            return
+        use, idx = np.unique(t, return_inverse=True)
+        v = np.column_stack(
+            [
+                p[use],
+                n[use],
+                uv[use]
+                if mat in self.textures and uv is not None
+                else np.zeros((len(use), 2)),
+            ]
+        )
+        self.groups[key, mat].append((v.astype("f"), idx.flatten()))
 
-    for key in sorted(set(k for k, _ in surfaces)):
-        primitives = []
-        for (k, mat), pieces in surfaces.items():
-            if key != k:
+    def piece(self, key, mat, p, n, t, uv=None):
+        # Replace side and axle tokens in both part names and hinge references.
+        pieces = [(key, t)]
+        for token, axis, a, b in [("?", 2, "L", "R"), ("*", 0, "B", "F")]:
+            if token not in key:
                 continue
-            offsets = np.cumsum([0] + [len(p) for p, _, _ in pieces])
-            pos = pack(np.vstack([p for p, _, _ in pieces]).astype('f'), True)
-            normal = pack(np.vstack([n for _, n, _ in pieces]).astype('f'), True)
-            ids = pack(np.concatenate([f + i for i, (_, _, f) in zip(offsets, pieces)]), False)
-            primitives.append(dict(attributes=dict(POSITION=pos, NORMAL=normal), indices=ids,
-                                   material=list(colors).index(mat)))
-        nodes.append(dict(name=key, mesh=len(meshes)))
-        meshes.append(dict(name=key, primitives=primitives))
-    doc = dict(asset=dict(version='2.0', generator='AutoPulse'), scene=0,
-               scenes=[dict(nodes=list(range(len(nodes))))], nodes=nodes, meshes=meshes, materials=mats,
-               buffers=[dict(byteLength=len(buf))], bufferViews=views, accessors=accessors)
-    meta = json.dumps(doc, separators=(',', ':')).encode()
-    meta += b' ' * (-len(meta) % 4)
-    head = struct.pack('<4s4I', b'glTF', 2, len(meta)+len(buf)+28, len(meta), 0x4e4f534a)
-    (OUT / (name + '.glb')).write_bytes(head + meta + struct.pack('<I4s', len(buf), b'BIN\0') + buf)
-    print(name, len(nodes), 'parts', sum(len(i)//3 for pieces in surfaces.values() for _, _, i in pieces), 'triangles')
-    surfaces.clear()
+            chunks = []
+            for k, tri in pieces:
+                mask = p[tri, axis].mean(1) < 0
+                chunks.extend(
+                    [
+                        (k.replace(token, a), tri[mask]),
+                        (k.replace(token, b), tri[~mask]),
+                    ]
+                )
+            pieces = chunks
+        for k, tri in pieces:
+            self.add(k, mat, p, n, tri, uv)
+
+    def box(self, key, mat, center, dims):
+        for i in range(3):
+            for sign in [-1, 1]:
+                sides = np.roll(
+                    [[sign, 1, 1], [sign, -1, 1], [sign, -1, -1], [sign, 1, -1]],
+                    i,
+                    axis=1,
+                )
+                n = np.zeros((4, 3))
+                n[:, i] = sign
+                t = np.array([[0, 1, 2], [2, 3, 0]])
+                self.add(
+                    key,
+                    mat,
+                    center + sides * np.array(dims) / 2,
+                    n,
+                    t if sign == 1 else t[:, ::-1],
+                )
+
+    def save(self):
+        doc = dict(
+            asset=dict(
+                version="2.0", generator="AutoPulse", extras=dict(sources=self.sources)
+            ),
+            nodes=[],
+            meshes=[],
+            materials=[],
+            accessors=[],
+            bufferViews=[],
+            images=[],
+            textures=[],
+        )
+        buf = bytearray()
+
+        def view(data):
+            doc["bufferViews"].append(
+                dict(buffer=0, byteOffset=len(buf), byteLength=len(data))
+            )
+            buf.extend(data)
+            buf.extend(bytes(-len(buf) % 4))
+            return len(doc["bufferViews"]) - 1
+
+        def acc(a, size=1):
+            spec = dict(
+                bufferView=view(a.tobytes()),
+                componentType=5126 if size > 1 else 5125,
+                count=len(a),
+                type="SCALAR" if size == 1 else "VEC" + str(size),
+            )
+            if size == 3:
+                spec.update(min=a.min(0).tolist(), max=a.max(0).tolist())
+            doc["accessors"].append(spec)
+            return len(doc["accessors"]) - 1
+
+        materials = {}
+        meshes = defaultdict(list)
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "vertices"
+            dst = Path(tmp) / "indices"
+            vs = []
+            with src.open("wb") as stream:
+                for (key, mat), group in self.groups.items():
+                    offsets = np.cumsum([0] + [len(v) for v, t in group])
+                    vertices = np.vstack([v for v, t in group])
+                    indices = np.concatenate(
+                        [t + offsets[i] for i, (v, t) in enumerate(group)]
+                    ).astype("I")
+                    ratio = {"Sedan": 0.24, "Hatchback": 0.09, "Crossover": 0.70}[
+                        self.name
+                    ]
+                    if key.startswith(("badge", "mirror", "rim", "handle", "wiper")):
+                        ratio *= 0.47
+                    if mat == "paint" or key.startswith(
+                        ("door", "wing", "hood", "nose", "tail")
+                    ):
+                        ratio = max(ratio, 0.34)
+                    target = max(48, round(len(indices) * ratio / 3)) * 3
+                    stream.write(
+                        struct.pack("<3I", len(vertices), len(indices), target)
+                    )
+                    stream.write(vertices.tobytes())
+                    stream.write(indices.tobytes())
+                    vs.append(vertices)
+            subprocess.run(
+                ["node", Path(__file__).with_name("simplify.mjs"), src, dst], check=True
+            )
+            count = 0
+            with dst.open("rb") as stream:
+                for (key, mat), verts in zip(self.groups, vs):
+                    num = struct.unpack("<I", stream.read(4))[0]
+                    if not num:
+                        continue
+                    ids, indices = np.unique(
+                        np.frombuffer(stream.read(num * 4), "I"), return_inverse=True
+                    )
+                    v = verts[ids]
+                    attrs = dict(POSITION=acc(v[:, :3], 3), NORMAL=acc(v[:, 3:6], 3))
+                    if mat in self.textures:
+                        attrs["TEXCOORD_0"] = acc(v[:, 6:], 2)
+                    if mat not in materials:
+                        rgb = bytes.fromhex(COLORS.get(mat, "ffffff"))
+                        pbr = dict(baseColorFactor=[c / 255 for c in rgb] + [1])
+                        if mat in self.textures:
+                            pbr["baseColorTexture"] = dict(index=len(doc["textures"]))
+                            doc["textures"].append(dict(source=len(doc["images"])))
+                            doc["images"].append(
+                                dict(
+                                    mimeType="image/jpeg",
+                                    bufferView=view(self.textures[mat]),
+                                )
+                            )
+                        materials[mat] = len(materials)
+                        doc["materials"].append(
+                            dict(name=mat, pbrMetallicRoughness=pbr, doubleSided=True)
+                        )
+                    meshes[key].append(
+                        dict(
+                            attributes=attrs,
+                            indices=acc(indices.astype("I")),
+                            material=materials[mat],
+                        )
+                    )
+                    count += num // 3
+        for k, prim in meshes.items():
+            doc["nodes"].append(dict(name=k, mesh=len(doc["meshes"])))
+            doc["meshes"].append(dict(name=k, primitives=prim))
+        doc.update(
+            scenes=[dict(nodes=list(range(len(meshes))))],
+            scene=0,
+            buffers=[dict(byteLength=len(buf))],
+        )
+        js = json.dumps(doc, separators=(",", ":")).encode()
+        js += b" " * (-len(js) % 4)
+        with (OUT / (self.name + ".glb")).open("wb") as f:
+            f.write(
+                struct.pack(
+                    "<4sIII4s", b"glTF", 2, 28 + len(js) + len(buf), len(js), b"JSON"
+                )
+                + js
+                + struct.pack("<I4s", len(buf), b"BIN\0")
+                + buf
+            )
+        print(self.name, count, len(buf), sorted({x.split("@")[0] for x in meshes}))
 
 
-def oval(key, mat, center, radii, power=0.5, slope=0, n=16):
-    def curve(t):
-        return np.sign(t)*abs(t)**power
-
-    def point(u, v):
-        y = radii[1]*curve(sin(v))
-        return (center[0]+radii[0]*curve(cos(u)*cos(v))+slope*y, center[1]+y,
-                center[2]+radii[2]*curve(sin(u)*cos(v)))
-    surface(key, mat, [[point(u, v) for u in np.linspace(0, pi*2, n+1)]
-                       for v in np.linspace(-pi/2, pi/2, 9)])
-
-
-def strip(key, mat, path, r, n=6):
-    path = np.array(path)
-    gradient = np.gradient(path, axis=0)
-    direction = gradient / np.linalg.norm(gradient, axis=1)[:, None]
-    ref = np.eye(3)[np.argmin(np.max(np.abs(direction), axis=0))]
-    x = np.cross(direction, ref)
-    x /= np.linalg.norm(x, axis=1)[:, None]
-    y = np.cross(x, direction)
-    surface(key, mat, [path + r*(x*cos(a)+y*sin(a)) for a in np.linspace(0, 2*pi, n+1)])
-
-
-def wheels(key, x, z, r, side, spokes):
-    def wheel_point(angle, radius, depth):
-        return (x+r*radius*cos(angle), r+r*radius*sin(angle), z+side*depth)
-
-    def lathe(mat, section):
-        surface(key, mat, [[wheel_point(a, rad, d) for a in np.linspace(0, 2*pi, 49)]
-                           for rad, d in section])
-
-    lathe('tire', [(.69, -.115), (.94, -.115), (.995, -.092), (1, -.07), (1, .08),
-                   (.99, .098), (.94, .117), (.83, .123), (.70, .118), (.69, -.115)])
-    for radius in (.79, .91):
-        lathe('dark', [(radius, .122), (radius+.015, .124)])
-    lathe('black', [(.70, .109), (.70, -.1), (.001, -.1)])
-    lathe('rim', [(.66, .088), (.66, .121), (.695, .126), (.737, .12), (.737, .103)])
-    lathe('rotor', [(.04, .035), (.53, .035)])
-    lathe('dark', [(.05, .087), (.32, .052)])
-    oval(key, 'red', (x+r*.45, r, z+side*.052), (.038, .09, .016))
-    for a in np.arange(spokes)*2*pi/spokes:
-        for d in [-1, 1]:
-            start = a+d*.02
-            end = a+d*.16+.075
-            surface(key, 'rim', [[wheel_point(angle+offset, rad, depth) for offset, depth in
-                                   [(-w, .07), (-w, h), (w, h), (w, .07)]]
-                                  for rad, angle, w, h in [(.09, start, .25, .103), (.34, start, .09, .131),
-                                                           (.57, end, .061, .126), (.7, end, .065, .119)]])
-    lathe('rim', [(.001, .14), (.14, .14), (.21, .116), (.21, .07)])
-    lathe('dark', [(.001, .142), (.116, .142)])
-    for a in np.arange(5)*pi*.4:
-        oval(key, 'dark', wheel_point(a, .161, .132), (.009, .009, .009), n=6)
+def compartments(car, front, back):
+    # Cargo well, side covers and service compartment on the EVs.
+    x, y, w, l = front
+    car.box("engine", "black", (x, y - 0.17, 0), (l, 0.1, w))
+    for sign in [-1, 1]:
+        car.box("engine", "dark", (x, y - 0.09, sign * w * 0.408), (l, 0.18, w * 0.185))
+        for j in range(7):
+            car.box(
+                "engine",
+                "trim",
+                (x - 0.17 + j * 0.054, y + 0.002, sign * w * 0.412),
+                (0.018, 0.007, w * 0.117),
+            )
+        car.box(
+            "engine",
+            "dark",
+            (x + sign * l * 0.423, y - 0.09, 0),
+            (l * 0.154, 0.18, w * 0.64),
+        )
+    car.box("engine", "trim", (x - l * 0.33, y - 0.015, 0), (0.04, 0.045, w * 0.52))
+    car.box("engine", "ice", (x - 0.06, y + 0.005, w * 0.41), (0.07, 0.014, 0.07))
+    x, y, w, l = back
+    car.box("cargo", "black", (x, y, 0), (l, 0.08, w))
+    for sign in [-1, 1]:
+        car.box("cargo", "dark", (x, y + 0.12, sign * w * 0.48), (l, 0.3, 0.06))
+    car.box("cargo", "trim", (x - l * 0.46, y + 0.034, 0), (0.06, 0.02, w * 0.90))
 
 
-def cabin(h):
-    y = h - .18
-    oval('dash', 'trim', (.76, y, 0), (.225, .115, .81), .27)
-    oval('dash', 'black', (.572, y+.066, -.38), (.07, .107, .215), .32, .28)
-    for z in [-.47, -.29]:
-        strip('dash', 'ice', [(.485, y+.067+.061*sin(a), z+.061*cos(a)) for a in np.linspace(-.6, pi+1, 28)], .004)
-        for angle in np.linspace(-.5, pi+.5, 13):
-            strip('dash', 'led', [(.481, y+.067+r*sin(angle), z+r*cos(angle)) for r in [.047, .054]], .0016, 4)
-        strip('dash', 'red', [(.482, y+.067, z), (.482, y+.107, z-.032)], .004)
-    for z in [.51, -.69]:
-        oval('dash', 'dark', (.534, y+.021, z), (.034, .043, .102), .24)
-        for offset in [-.023, 0, .023]:
-            strip('dash', 'rotor', [(.498, y+.021+offset, z-.085), (.498, y+.021+offset, z+.085)], .004)
-    strip('dash', 'ice', [(.536, y-.04, z) for z in np.linspace(.18, .72, 14)], .004)
-    oval('console', 'dark', (.13, .47, 0), (.54, .124, .132), .27)
-    oval('console', 'black', (.511, y+.065, 0), (.043, .129, .18), .25, .3)
-    for j in range(6):
-        strip('console', 'ice' if j in (1, 4) else 'rotor',
-              [(.45+j*.009, y+.002+.029*j, -.128), (.45+j*.009, y+.002+.029*j, .10-j*.014)], .006)
-    oval('console', 'chrome', (.26, .624, 0), (.046, .095, .049))
-    oval('console', 'trim', (.26, .7, 0), (.061, .04, .048))
-    for side in [-1, 1]:
-        oval('console', 'rotor', (.494, y-.104, .083*side), (.022, .028, .028))
-        oval('console', 'dark', (.477, y-.104, .083*side), (.014, .023, .023))
-        for x in [0, -.89]:
-            z = .395*side
-            oval('seats', 'seat', (x, .483, z), (.28, .119, .25), .42)
-            oval('seats', 'seat', (x-.22, y-.056, z), (.108, .318, .246), .43, -.21)
-            oval('seats', 'seat', (x-.284, y+.30, z), (.081, .115, .146), .42)
-            for i in [-1, 1]:
-                oval('seats', 'seat', (x-.156, y-.10, z+i*.193), (.089, .232, .055), .63, -.16)
-                strip('seats', 'amber', [(x-.12, y-.21, z+i*.121), (x-.169, y+.133, z+i*.121)], .003)
-    sy = y+.015
-    strip('steering', 'dark', [(.34+.046*sin(a), sy+.166*sin(a), -.38+.171*cos(a))
-                              for a in np.linspace(0, 2*pi, 41)], .021, 9)
-    for dz, dy in [(.168, .026), (-.168, .026), (0, -.155)]:
-        strip('steering', 'chrome', [(.34, sy, -.38), (.34+.24*dy, sy+dy, -.38+dz)], .018)
-    oval('steering', 'trim', (.342, sy, -.38), (.046, .067, .086), .5, .26)
-    oval('steering', 'chrome', (.292, sy, -.38), (.006, .02, .022))
+def toyota():
+    car = Car("Crossover")
+    for i, path, m, raw, n, t, uv in car.source("lcin"):
+        if i in [24, 26, 82, 84, 89, 90, 91, 100, 102, 128, 130, 157, 158]:
+            continue
+        p = raw[:, [2, 1, 0]] * [1, 1, -1]
+        n = n[:, [2, 1, 0]] * [1, 1, -1]
+        if i >= 152:
+            # The exported wheel is lying flat on its local axis.
+            angle = 1.11
+            c, s = np.cos(angle), np.sin(angle)
+            rot = np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
+            pivot = [0.45, 1.07, -0.41]
+            p = (p - pivot) @ rot + pivot
+            n = n @ rot
+        mat = [
+            "black",
+            "paint",
+            "chrome",
+            "led",
+            "seat",
+            "red",
+            "cloth",
+            "red",
+            "glass",
+            "trim",
+            "wood",
+            "chrome",
+            "black",
+            "steel",
+            "piano",
+            "led",
+            "amber",
+            "ice",
+            "led",
+            "amber",
+            "red",
+            "red",
+            "red",
+            "led",
+        ][m]
+        if m in [0, 4, 6, 9, 10] and uv is not None:
+            mat = car.texture(
+                "fabric" + str(m),
+                {0: 0, 4: 1, 6: 2, 9: 3, 10: 4}[m],
+                1536 if m == 9 else 768,
+            )
 
-def model(name, front, rear, axle, r, h, roof, roof_start, rear_glass, windshield, spokes):
-    suv = name == 'Crossover'
-    sedan = name == 'Sedan'
-    base = .205 if suv else .145
-    w = .98 if suv else .923
-    cabin(h)
+        def put(key, faces=t, color=mat):
+            car.piece(key, color, p, n, faces, uv)
 
-    def width(x):
-        return w-.044*cos(pi*x/3)**2-.133*(max(0, (x-front+.52)/.52)**2 + max(0, (-rear+.46-x)/.46)**2)
-
-    def belt(x):
-        return h-.11*max(0, (x-.91)/(front-.91))**1.75-.038*x
-
-    def side_at(x, s, t):
-        dz = -.042*(1-t)**4+.017*sin(t*2*pi)-.061*t**11+.024*max(0, 1-abs((t-.89)*12))
-        return (x, base+(belt(x)-base)*t, s*(width(x)+dz))
-
-    def deck(x, t):
-        return (x, belt(x)+.064*(1-t*t)+.017*cos(t*8)*t*t, t*(width(x)-.061))
-
-    def top(x, t):
-        fraction = max(0, (x-.08)/(windshield-.08), (roof_start-x)/(roof_start-rear_glass))
-        y = roof-.06*(x+.43)**2
-        z = width(x)-.216+.155*fraction
-        return (x, (y-.048*t*t)*(1-fraction)+deck(x, t)[1]*fraction, t*z)
-
-    def upper(x, s, t):
-        _, y, z = top(x, s)
-        return (x, belt(x)+(y-belt(x))*t, (width(x)-.061)*s*(1-t)+t*z+s*.022*sin(t*pi))
-
-    for s, letter in [(-1, 'L'), (1, 'R')]:
-        for a, b, group in [(-rear, -rear+.23, 'tail'), (-rear+.23, -1.056, 'wingB'+letter),
-                            (-1.056, -.16, 'doorB'+letter), (-.16, .876, 'doorF'+letter),
-                            (.876, front-.27, 'wingF'+letter), (front-.27, front, 'nose')]:
-            def arch(x):
-                dist = abs(abs(x)-axle)
-                return max(base, r+sqrt((r+.048)**2-dist**2)) if dist < r+.048 else base
-
-            xs = sorted([*np.linspace(a, b, 28), *[x for pos in [axle, -axle]
-                        for sign in [-1, 1] for eps in [-.0002, .0002]
-                        if a < (x := pos+sign*(r+.048+eps)) < b]])
-            # Низ панели следует вырезу арки. Плечо кузова остаётся непрерывным.
-            surface(group, 'paint', [[side_at(x, s, max(t, (arch(x)-base)/(belt(x)-base)))
-                                     for t in np.linspace(0, 1, 23)] for x in xs])
-            if group.startswith('door'):
-                for x in [a, b]:
-                    strip(group, 'dark', [side_at(x, s, t) for t in np.linspace((arch(x)-base)/(belt(x)-base), 1, 18)], .005)
-                hx = a+.17
-                oval(group, 'dark', (hx, belt(hx)-.145, s*(width(hx)-.015)), (.102, .024, .021), .48)
-                oval(group, 'chrome', (hx, belt(hx)-.141, s*(width(hx)+.002)), (.093, .011, .017))
-                # Внутреннюю карту и стекло связываем с той же петлёй.
-                trim = 'trim'+letter+'@'+group
-                oval(trim, 'trim', ((a+b)/2, h-.302, s*.80), ((b-a)*.482, .292, .05), .26)
-                oval(trim, 'seat', ((a+b)/2, h-.28, s*.739), (.327, .046, .055), .39)
-                oval(trim, 'chrome', (b-.184, h-.153, s*.735), (.074, .014, .022))
-        for sign, end in [(-1, 'B'), (1, 'F')]:
-            group = 'wing'+end+letter
-            cx = sign*axle
-            wheels('wheel'+end+letter, cx, s*(w-.145), r, s, spokes)
-            path = []
-            for a in np.linspace(-.15, pi+.15, 42):
-                x = cx+(r+.047)*cos(a)
-                path.append(side_at(x, s, (r+(r+.047)*sin(a)-base)/(belt(x)-base)))
-            strip(group, 'trim' if suv else 'paint', path, .033 if suv else .018)
-            surface(group, 'black', [[(x, y, z-d*s) for x, y, z in path] for d in [.016, .28]])
-        strip('wingB'+letter, 'trim', [(x, base+.015, s*(width(x)-.045)) for x in np.linspace(-axle+r, axle-r, 18)], .045)
-        for a, b, key in [(rear_glass, -1.056, 'wingB'+letter), (-1.056, -.16, 'glassB'+letter),
-                          (-.16, .876, 'glassF'+letter), (.876, windshield, 'wingF'+letter)]:
-            moving = '@door'+key[-2:] if key.startswith('glass') else ''
-            for low, high, mat in [(0, .062, 'chrome'), (.062, .92, 'glass' if moving else 'paint'), (.92, 1, 'paint')]:
-                surface(key+moving, mat, [[upper(x, s, t) for t in [low, (low+high)*.5, high]]
-                                         for x in np.linspace(a, b, 16)])
-            if moving:
-                for x in [a, b]:
-                    strip('door'+key[-2:], 'dark', [upper(x, s, t) for t in np.linspace(0, 1, 7)], .027)
-        mirror = 'mirror'+letter+'@doorF'+letter
-        strip(mirror, 'dark', [(.74, h+.02, s*.794), (.719, h+.064, s*.991)], .036)
-        oval(mirror, 'paint', (.72, h+.086, s*1.016), (.103, .063, .132), .64)
-        oval(mirror, 'lens', (.644, h+.086, s*1.016), (.025, .048, .109))
-        strip(mirror, 'led', [(.812, h+.077, s*.967), (.82, h+.077, s*1.075)], .006)
-        for end, lx, dist, section, material in [('light', front, -.426, .75, 'lens'), ('lamp', -rear, .29, .748, 'red')]:
-            # Боковая секция оптики продолжает линию фары над аркой.
-            def corner(t, offset):
-                xx = lx+t*dist
-                xx, yy, zz = side_at(xx, s, section+.17*t+offset*(1-.92*t))
-                return xx, yy, zz+s*.008
-            surface(end+letter, material, [[corner(t, offset) for t in np.linspace(0, 1, 16)]
-                                            for offset in np.linspace(-.084, .11, 9)])
-            strip(end+letter, 'led' if end == 'light' else 'red',
-                  [corner(t, .035) for t in np.linspace(0, .94, 19)], .009)
-            if end == 'light':
-                strip(end+letter, 'amber', [corner(t, -.03) for t in np.linspace(.61, .92, 9)], .006)
-        strip('wingB'+letter, 'chrome', [side_at(x, s, .077) for x in np.linspace(-axle+r+.11, axle-r-.11, 24)], .009)
-        if suv:
-            strip('roof', 'chrome', [(*top(x, s*.85)[:1], top(x, s*.85)[1]+.034, top(x, s*.85)[2])
-                                       for x in np.linspace(roof_start, .04, 22)], .022)
-
-    for a, b, group, mat in [(rear_glass, roof_start, 'backGlass' if sedan else 'backGlass@trunk', 'glass'),
-                               (roof_start, .08, 'roof', 'paint'), (.08, windshield, 'windshield', 'glass')]:
-        for low, high in [(-1, -.935), (-.935, .935), (.935, 1)]:
-            surface(group, mat if low == -.935 else 'paint',
-                    [[top(x, t) for t in np.linspace(low, high, 20)] for x in np.linspace(a, b, 15)])
-        for x in [a, b]:
-            strip(group, 'dark', [top(x, t) for t in np.linspace(-1, 1, 19)], .008)
-
-    oval('engine', 'black', (0, base+.014, 0), (axle+.37, .055, .68), .2)
-    oval('dash', 'dark', (.905, .479, 0), (.04, .297, .763), .26)
-    surface('dash', 'trim', [[(.82, h-.16, z), (windshield, h-.041, z)]
-                             for z in np.linspace(-.8, .8, 18)])
-    surface('dash', 'dark', [[(windshield, .315, z), (windshield, h-.041, z)]
-                               for z in np.linspace(-.8, .8, 18)])
-    oval('tail', 'dark', (-axle-.045, h-.416, 0), (.033, .34, .656), .2)
-    oval('tail', 'trim', (-rear+.423, .373, 0), (.408, .065, .691), .2)
-    oval('engine', 'trim', (1.47, h-.376, 0), (.425, .19, .588), .25)
-    for z in np.linspace(-.316, .316, 7):
-        oval('engine', 'rotor', (1.473, h-.177, z), (.226, .028, .024), .3)
-    for sign, x, edge, group, bumper in [(1, front, windshield, 'hood', 'nose'),
-                                          (-1, -rear, rear_glass, 'trunk', 'tail')]:
-        for low, high, suffix in [(-1, -.78, 'L'), (-.78, .78, ''), (.78, 1, 'R')]:
-            key = ('wing'+('F' if sign == 1 else 'B')+suffix) if suffix else group
-            surface(key, 'paint', [[deck(i, t) for t in np.linspace(low, high, 16)]
-                                   for i in np.linspace(edge, x, 18)])
-            if suffix:
-                strip(key, 'dark', [deck(i, -.78 if low == -1 else .78) for i in np.linspace(edge, x, 16)], .005)
-        # Контур торца совпадает с кромками капота и бортов.
-        def face(t, v, delta=0):
-            _, y, z = side_at(x, 1, v)
-            return (x+sign*((1-t*t)*(.065+.052*sin(v*5))+delta), y+(deck(x, t)[1]-belt(x))*v, z*t)
-        def patch(key, mat, path, delta):
-            surface(key, mat, [[face(t, v, delta) for t in np.linspace(a, b, 26)] for v, a, b in path])
-        for low, high in [(0, .44), (.44, 1)]:
-            patch(group if sign < 0 and low else bumper, 'paint', [(v, -1, 1) for v in np.linspace(low, high, 15)], 0)
-        surface(group, 'paint', [[f(t) for t in np.linspace(-1, 1, 36)]
-                                 for f in [lambda t: face(t, 1), lambda t: deck(x, t)]])
-        patch(bumper, 'trim', [(0, -.98, .98), (.065, -1, 1), (.105, -.96, .96)], .009)
-        if sign > 0:
-            patch(bumper, 'black', [(.103, -.61, .61), (.165, -.696, .696), (.425, -.553, .553),
-                                     (.475, -.49, .49)], .012)
-            for v in [.16, .245, .33, .415]:
-                strip(bumper, 'rotor', [face(t, v, .02) for t in np.linspace(-.49, .49, 22)], .004)
-            for t in np.linspace(-.48, .48, 19):
-                strip(bumper, 'trim', [face(t*1.16, .14, .021), face(t, .43, .021)], .007)
-            patch(bumper, 'black', [(.59, -.36, .36), (.805, -.59, .59)], .012)
-            for t in np.linspace(-.35, .35, 13):
-                strip(bumper, 'trim', [face(t, .62, .018), face(t*1.16, .775, .018)], .007)
-            strip(bumper, 'chrome', [face(t, .79, .022) for t in np.linspace(-.61, .61, 27)], .009)
-        else:
-            patch(group, 'dark', [(.684, -.82, .82), (.783, -.82, .82)], .016)
-            strip(group, 'red', [face(t, .734, .028) for t in np.linspace(-.76, .76, 25)], .009)
-        for s, letter in [(-1, 'L'), (1, 'R')]:
-            key = ('light' if sign > 0 else 'lamp')+letter
-            patch(key, 'lens' if sign > 0 else 'red',
-                  [(.61, s*.49, s*.858), (.682, s*.399, s*.991), (.84, s*.55, s*.986), (.88, s*.84, s*.974)], .023)
-            for offset in [0, .056]:
-                strip(key, 'led' if sign > 0 else 'red',
-                      [face(t*s, .636+.15*(t-.4)+offset, .038) for t in np.linspace(.466, .964, 14)], .011)
-            if sign > 0:
-                patch(bumper, 'dark', [(.144, s*.752, s*.952), (.37, s*.669, s*.945), (.52, s*.85, s*.919)], .018)
-                strip(bumper, 'chrome', [face(t*s, .196, .033) for t in np.linspace(.75, .93, 9)], .01)
+        if i <= 9:
+            put("hood")
+        elif i <= 22:
+            put(
+                "backGlass@trunk"
+                if i == 22
+                else "lamp?@trunk"
+                if i in [12, 19, 20]
+                else "trunk"
+            )
+        elif i < 80:
+            door = "F?" if i <= 42 or 55 <= i <= 68 else "B?"
+            hinge = "@door" + door
+            if "mirror" in path[-1]:
+                put("mirror?" + hinge)
+            elif m == 8:
+                put("glass" + door + hinge)
+            elif m == 2:
+                for q, lo, hi in split(p, t):
+                    put(
+                        "handle" + door + hinge
+                        if lo[1] > 0.9 and hi[1] < 1 and abs(lo[2]) > 0.8
+                        else "trim?" + hinge
+                        if lo[1] > 1
+                        else "door" + door,
+                        t[q],
+                    )
+            elif m in [0, 1]:
+                put("door" + door)
             else:
-                oval(bumper, 'chrome', (x-.076, base+.062, s*.56), (.09, .042, .103), .5)
-                oval(bumper, 'black', (x-.152, base+.062, s*.56), (.02, .035, .087), .5)
-        oval(bumper, 'dark', (x+sign*.13, base+.298, 0), (.02, .062, .221), .25)
-        oval(bumper, 'trim', (x+sign*.15, base+.298, 0), (.004, .05, .199), .23)
-        oval(group, 'chrome', (x+sign*.055, belt(x)-.011, 0), (.018, .031, .039))
-    save(name)
+                put("trim?" + hinge)
+        elif i == 81:
+            x, y, z = p[t].mean(1).T
+            roof = y > 1.18
+            sill = (~roof) & (x < 0.94) & (x > -0.83) & (y < 0.49)
+            put("roof", t[roof])
+            put("sill?", t[sill])
+            put("wing*?", t[~(roof | sill)])
+        elif i <= 88:
+            for q, lo, hi in split(p, t):
+                x, y, z = (lo + hi) / 2
+                if lo[0] > 2.14 and hi[1] < 0.95 and lo[1] > 0.83:
+                    continue
+                if lo[0] > 1.05 and y > 0.6:
+                    key = "engine"
+                elif y < 0.47:
+                    key = "sill?" if abs(z) > 0.7 else "floor"
+                elif y > 1.42 and abs(z) < 0.15 and x > 0.41:
+                    key = "insideMirror"
+                elif y > 1.42 or i == 87:
+                    key = "roof"
+                elif x < -0.48:
+                    key = "seats" if x > -1.24 and abs(z) < 0.7 else "cargo"
+                elif hi[0] - lo[0] > 1.8:
+                    key = "floor"
+                elif x > 0.57:
+                    key = "dash"
+                elif abs(z) < 0.17:
+                    key = "console"
+                else:
+                    key = "seat?"
+                put(key, t[q])
+        elif i <= 109:
+            put("light?")
+        elif i <= 113:
+            put("glassB?")
+        elif i <= 130:
+            put("lamp?")
+        elif i == 132:
+            for q, lo, hi in split(p, t):
+                put("roof" if lo[1] > 1.6 else "windshield", t[q])
+        elif i <= 140:
+            put("lamp?" if m in [21, 22] else "tail")
+        elif i in (142, 144):
+            for q, lo, hi in split(p, t):
+                if hi[1] < 0.69 and min(abs(lo[2]), abs(hi[2])) > 0.55:
+                    key = "fog?"
+                elif lo[1] > 0.8 and hi[1] < 0.94 and hi[2] - lo[2] < 0.21:
+                    key = "badge"
+                elif lo[1] > 0.7 or (lo[1] > 0.5 and hi[1] < 0.73):
+                    key = "grille"
+                else:
+                    key = "nose"
+                put(key, t[q], mat if m == 2 else "dark")
+        elif i <= 146:
+            put("fog?" if i == 146 else "nose")
+        elif i <= 150:
+            put("dash", t, "red")
+        else:
+            put("steering")
+    for i, path, m, p, n, t, uv in car.source("lc200"):
+        if i < 80 or m == 1:
+            continue
+        front = p[0, 2] > -4
+        x = p[:, 2] + (1.49 if front else 5.98)
+        p = np.column_stack(
+            [
+                x * 0.585 + (1.396 if front else -1.235),
+                (p[:, 1] + 0.01) * 0.585,
+                (-p[:, 0] - 1.79) * 0.60,
+            ]
+        )
+        n = n[:, [2, 1, 0]] * [1, 1, -1]
+        tire = (i - 80) % 238 == 0
+        car.piece(
+            "wheel*?" if tire else "rim*?",
+            "tire" if tire else "rim" if m == 2 else "dark",
+            p,
+            n,
+            t,
+        )
+    for side in [-1, 1]:
+        car.box(
+            "sillL" if side < 0 else "sillR",
+            "dark",
+            (0.103, 0.302, side * 0.827),
+            (1.35, 0.057, 0.186),
+        )
+        car.box(
+            "sillL" if side < 0 else "sillR",
+            "steel",
+            (0.103, 0.299, side * 0.922),
+            (1.35, 0.025, 0.008),
+        )
+    car.box("cargo", "black", (-1.58, 0.55, 0), (0.96, 0.065, 1.24))
+    car.box("engine", "black", (1.56, 0.69, 0), (1.02, 0.05, 1.4))
+    car.save()
 
 
-model('Sedan', 2.36, 2.34, 1.416, .345, 1.015, 1.471, -1.018, -1.856, 1.021, 5)
-model('Hatchback', 2.161, 1.92, 1.29, .317, 1.007, 1.497, -1.327, -1.863, .982, 7)
-model('Crossover', 2.39, 2.275, 1.424, .384, 1.131, 1.718, -1.456, -2.175, 1.042, 6)
+def tesla():
+    car = Car("Sedan")
+    for i, path, m, p, n, t, uv in car.source("tm3"):
+        if i in (27, 64, 183, 267, 278) or len(t) < 3:
+            continue
+        p = (p[:, [2, 1, 0]] * [-1, 1, 1] + [0, 75.16, 0]) * 0.009
+        n = n[:, [2, 1, 0]] * [-1, 1, 1]
+        mat = {
+            4: "chrome",
+            5: "black",
+            8: "paint",
+            9: "paint",
+            11: "chrome",
+            12: "dark",
+            13: "red",
+            14: "red",
+            15: "led",
+            16: "led",
+            17: "led",
+            18: "led",
+            19: "chrome",
+            21: "led",
+            22: "amber",
+            23: "amber",
+            25: "trim",
+            27: "red",
+            30: "steel",
+            31: "cloth",
+            36: "white",
+            37: "chrome",
+            38: "glass",
+            39: "glass",
+            40: "white",
+            42: "amber",
+            43: "amber",
+            44: "red",
+            45: "led",
+            48: "paint",
+            51: "red",
+            52: "dark",
+            53: "chrome",
+            55: "tire",
+            56: "steel",
+            57: "rim",
+        }.get(m, "dark")
+        if (
+            m in (5, 34, 35, 40)
+            and uv is not None
+            and "baseColorTexture" in car.d["materials"][m]["pbrMetallicRoughness"]
+        ):
+            mat = car.texture(
+                "display" if m == 35 else "fabric" + str(m),
+                car.d["materials"][m]["pbrMetallicRoughness"]["baseColorTexture"][
+                    "index"
+                ],
+            )
+
+        def put(key, faces=t, color=mat):
+            car.piece(key, color, p, n, faces, uv)
+
+        if i <= 13 or i >= 286:
+            put("wheel*?" if m == 55 else "rim*?")
+        elif i <= 19:
+            put("wipers")
+        elif i <= 24:
+            put("steering")
+        elif i == 33:
+            for q, lo, hi in split(p, t):
+                if lo[0] > 0:
+                    put("wingF?", t[q])
+                elif lo[1] > 0.75:
+                    put("roof", t[q])
+                else:
+                    x, y, z = p[t[q]].mean(1).T
+                    sill = (x > -0.79) & (y < 0.33)
+                    put("sill?", t[q[sill]])
+                    put("wingB?", t[q[~sill]])
+        elif i == 31:
+            put("cargo")
+        elif i in [29, 35, 72, 127, 135, 139]:
+            put("floor")
+        elif i in [37, 41, 43, 45, 47, 49, 60, 272, 276]:
+            put("lamp?")
+        elif i in [39, 51, 53, 55, 56, 58, 62, 68, 70, 74]:
+            put("light?")
+        elif i in [66, 90, 109, 121, 133]:
+            put("roof")
+        elif i in [76, 117]:
+            put("engine")
+        elif i in [92, 93, 143, 144]:
+            put("wheel*?")
+        elif i in [97, 99, 101]:
+            put("wingF?")
+        elif i == 103:
+            put("tail")
+        elif i in [78, 105, 107, 129, 137, 146]:
+            put("dash")
+        elif i in [82, 84, 86, 95, 111, 119, 123, 125, 131, 141, 150]:
+            for q, lo, hi in split(p, t):
+                put("seats" if (lo[0] + hi[0]) < -0.62 else "seat?", t[q])
+        elif i in [80, 88, 113, 115, 148, 152]:
+            for q, lo, hi in split(p, t):
+                x, y, z = (lo + hi) / 2
+                put(
+                    "dash"
+                    if x > 0.57
+                    else "roof"
+                    if y > 1.15
+                    else "seats"
+                    if x < -0.45
+                    else "console",
+                    t[q],
+                )
+        elif i == 154:
+            put("insideMirror")
+        elif i == 156:
+            put("glassB?")
+        elif i == 157:
+            for q, lo, hi in split(p, t):
+                put("backGlass" if hi[0] < 0 else "roof", t[q])
+        elif i <= 169:
+            put("plateB@trunk" if 164 <= i <= 167 else "trunk")
+        elif i <= 183:
+            put("lamp?@trunk")
+        elif i < 252:
+            door = ("F" if path[-1][6] == "f" else "B") + "?"
+            hinge = "@door" + door
+            if m == 38:
+                put("glass" + door + hinge)
+            elif m == 37:
+                put("mirror?" + hinge)
+            elif m in [4, 8]:
+                for q, lo, hi in split(p, t):
+                    if max(abs(hi[2]), abs(lo[2])) > 1:
+                        key = "mirror?" + hinge
+                    elif m == 4 and hi[1] < 0.89:
+                        key = "handle" + door + hinge
+                    else:
+                        key = "door" + door
+                    put(key, t[q])
+            elif m == 48:
+                put("door" + door)
+            else:
+                put("trim?" + hinge)
+        elif i == 252:
+            put("windshield")
+        elif i == 255:
+            put("grille")
+        elif i <= 265:
+            put("fog?")
+        elif i == 269:
+            put("nose")
+        elif i == 274:
+            put("tail")
+        elif i == 281:
+            put("hood")
+        else:
+            put("badge@hood")
+    compartments(car, (1.676, 0.608, 1.01, 0.78), (-1.764, 0.43, 1.12, 0.752))
+    car.save()
+
+
+def honda():
+    car = Car("Hatchback")
+    for i, path, m, p, n, t, uv in car.source("honda"):
+        if i in [104, 110, 456, 464, 751, 753]:
+            continue
+        p = (p * [-1, 1, -1] + [133, 19.33, 0]) * 0.01
+        n = n * [-1, 1, -1]
+        mat = {
+            0: "piano",
+            1: "tire",
+            2: "chrome",
+            3: "paint",
+            4: "glass",
+            5: "dark",
+            6: "led",
+            11: "red",
+            12: "red",
+            13: "chrome",
+            14: "led",
+            16: "glass",
+            18: "ice",
+            19: "black",
+            20: "dark",
+            23: "red",
+            24: "cloth",
+            25: "trim",
+            26: "dark",
+            27: "chrome",
+            29: "cloth",
+            30: "chrome",
+            32: "cloth",
+            33: "cloth",
+            34: "chrome",
+            35: "led",
+            36: "steel",
+            40: "trim",
+            42: "steel",
+            43: "dark",
+        }.get(m, "black")
+        if m in [22, 24, 25, 28, 31, 37, 39]:
+            mat = car.texture(
+                "display" if m == 39 else "fabric" + str(m),
+                car.d["materials"][m]["pbrMetallicRoughness"]["baseColorTexture"][
+                    "index"
+                ],
+                1024 if m in [28, 37, 39] else 512,
+            )
+
+        def put(key, faces=t, color=mat):
+            car.piece(key, color, p, n, faces, uv)
+
+        if i <= 20 or i == 173:
+            put("wheel*?" if m == 1 else "rim*?", t, "rim" if i in [4, 16] else mat)
+        elif i in [22, 40]:
+            put("tail")
+        elif i in [24, 26, 36, 58, 170, 171, 177, 185, 201] or 72 <= i <= 75:
+            put("trunk", t, "piano" if i == 177 else mat)
+        elif i == 28:
+            put("wingF?")
+        elif i == 30:
+            put("sill?")
+        elif i in [32, 52]:
+            put("nose")
+        elif i == 34:
+            put("wingB?")
+        elif i == 38:
+            put("handleF?@doorF?")
+        elif i in [42, 43]:
+            put("doorF?")
+        elif i in [45, 46, 151, 157]:
+            put("doorB?")
+        elif i in [48, 50]:
+            put("hood")
+        elif i in [54, 179, 181, 183] or 77 <= i <= 80:
+            put("grille")
+        elif i in [56, 60, 62, 155]:
+            put("roof")
+        elif i == 64:
+            put("handleB?@doorB?")
+        elif i in [66, 68, 70]:
+            put("fog?", t, "led" if i == 66 else mat)
+        elif 82 <= i <= 90 or 159 <= i <= 165:
+            put("mirror?@doorF?")
+        elif i in [92, 94]:
+            front = p[t, 0].mean(1) > 0
+            put("nose", t[front])
+            put("tail", t[~front])
+        elif i <= 114:
+            put("lamp?@trunk")
+        elif i <= 128:
+            put("light?", t, "ice" if i == 120 else mat)
+        elif i in [130, 136, 139, 149]:
+            put("glassF?@doorF?")
+        elif i in [132, 141]:
+            put("backGlass@trunk")
+        elif i in [134, 143, 145, 147, 193]:
+            put("windshield")
+        elif i == 137:
+            put("glassB?@doorB?")
+        elif i == 153:
+            mask = p[t, 0].mean(1) > -0.34
+            put("doorF?", t[mask])
+            put("doorB?", t[~mask])
+        elif i in [167, 168]:
+            put("badge")
+        elif i == 175:
+            put("floor")
+        elif i == 187:
+            put("wipers@trunk")
+        elif i == 189:
+            put("plateF")
+        elif i == 191:
+            put("plateB")
+        elif i == 195:
+            put("lamp?")
+        elif i == 197:
+            continue
+        elif i <= 249:
+            put("seat?")
+        elif i <= 291:
+            put("seats")
+        elif i <= 329:
+            put("console")
+        elif i <= 414:
+            put("insideMirror" if 341 <= i <= 362 else "roof")
+        elif i <= 454:
+            put("steering")
+        elif i <= 585 or i >= 747:
+            put("dash")
+        elif i <= 675:
+            put("trim?@door" + ("B?" if i <= 613 or i in [665, 669] else "F?"))
+        elif i <= 695:
+            put("floor")
+        elif i <= 701 or i == 745:
+            put("cargo")
+        else:
+            put("roof")
+    compartments(car, (1.32, 0.754, 1.22, 0.94), (-1.52, 0.52, 1.12, 0.55))
+    car.save()
+
+
+if __name__ == "__main__":
+    OUT = Path(sys.argv[1])
+    for make in [toyota, tesla, honda]:
+        if len(sys.argv) == 2 or make.__name__ in sys.argv[2:]:
+            make()

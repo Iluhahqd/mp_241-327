@@ -109,26 +109,32 @@ internal sealed class CarModel
         });
     }
 
+    public View Driver => Style switch
+    {
+        BodyStyle.Crossover => new(-1.57f, .38f, 1, new(.062f, 1.366f, -.37f), true),
+        BodyStyle.Hatchback => new(-1.57f, .31f, 1, new(-.14f, 1.21f, -.33f), true),
+        _ => new(-1.57f, .32f, 1, new(.02f, 1.15f, -.40f), true)
+    };
+
     public Matrix4x4 Hinge(string key, float open)
     {
         if (open == 0) return Matrix4x4.Identity;
+        // Оси в метрах после приведения каждой модели к общей системе координат.
+        var (front, rear, side, hood, trunk) = Style switch
+        {
+            BodyStyle.Crossover => (.87f, -.11f, .88f, new Vector3(1.05f, 1.18f, 0), new Vector3(-1.82f, 1.61f, 0)),
+            BodyStyle.Hatchback => (.805f, -.338f, .81f, new Vector3(.82f, 1.01f, 0), new Vector3(-1.19f, 1.45f, 0)),
+            _ => (1.02f, -.112f, .895f, new Vector3(1.23f, .88f, 0), new Vector3(-1.53f, 1.20f, 0))
+        };
         if (key.StartsWith("door", StringComparison.Ordinal))
         {
-            int side = key.EndsWith('L') ? -1 : 1;
-            return Matrix4x4.CreateRotationY(side * open * 1.08f,
-                new Vector3(key[4] == 'F' ? .876f : -.16f, 0, side * .852f));
+            int sign = key.EndsWith('L') ? -1 : 1;
+            return Matrix4x4.CreateRotationY(sign * open * 1.08f, new(key[4] == 'F' ? front : rear, 0, sign * side));
         }
-
-        var height = Style == BodyStyle.Crossover ? 1.13f : 1.01f;
         return key switch
         {
-            "hood" => Matrix4x4.CreateRotationZ(open * .91f, new(1, height, 0)),
-            "trunk" => Matrix4x4.CreateRotationZ(-open * 1.14f, Style switch
-            {
-                BodyStyle.Sedan => new(-1.85f, 1.1f, 0),
-                BodyStyle.Hatchback => new(-1.327f, 1.45f, 0),
-                _ => new(-1.456f, 1.65f, 0)
-            }),
+            "hood" => Matrix4x4.CreateRotationZ(open * .91f, hood),
+            "trunk" => Matrix4x4.CreateRotationZ(-open * 1.14f, trunk),
             _ => Matrix4x4.Identity
         };
     }
