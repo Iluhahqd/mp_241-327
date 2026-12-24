@@ -100,12 +100,13 @@ public class WorkshopTests
             var scene = window.FindControl<CarView>("Scene")!;
             var point = scene.TranslatePoint(new Point(scene.Bounds.Width * .56, scene.Bounds.Height * .53), window)!.Value;
             window.MouseMove(point);
+            var label = window.FindControl<TextBlock>("HoverLabel")!.Text;
+            Assert.Contains(Parts.All, part => part.Name == label);
             window.MouseDown(point, MouseButton.Left);
             window.MouseUp(point, MouseButton.Left);
             window.UpdateLayout();
             Assert.True(window.FindControl<ScrollViewer>("PartDrawer")!.IsVisible);
-            var label = window.FindControl<TextBlock>("HoverLabel")!.Text;
-            Assert.Contains(Parts.All, part => part.Name == label);
+            Assert.Contains(window.FindControl<StackPanel>("PartContent")!.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == label);
             window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.F11 });
             Assert.False(window.FindControl<Border>("Sidebar")!.IsVisible);
             window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape });

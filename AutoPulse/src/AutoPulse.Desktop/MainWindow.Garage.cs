@@ -46,6 +46,16 @@ public partial class MainWindow
 
     private void SetUpStudio()
     {
+        ModelPicker.ItemsSource = Bodies;
+        ModelPicker.SelectionChanged += (_, _) =>
+        {
+            var journal = _session.Current;
+            if (Inspection != null || ModelPicker.SelectedIndex < 0 || (int)journal.Garage.Body == ModelPicker.SelectedIndex) return;
+            _part = null;
+            var style = (BodyStyle)ModelPicker.SelectedIndex;
+            _session.Change(journal.WithGarage(journal.Garage with { Body = style }));
+            Status.Text = "3D-модель изменена. Для поиска запчастей используются данные автомобиля из журнала.";
+        };
         Scene.Hover += key => HoverLabel.Text = key is null ? "" : Parts.Get(key).Name;
         Scene.Pick += key => PickPart(key);
         string[] views = ["Под углом", "Спереди", "Сзади", "Сбоку", "Сверху"];
@@ -140,7 +150,13 @@ public partial class MainWindow
         var inspection = Inspection;
         var body = inspection?.Body ?? garage.Body;
         ModelLabel.Text = inspection?.Car ?? journal.Car;
-        YearLabel.Text = Bodies[(int)body] + "   /   " + (inspection is not null ? "Осмотр · " + Labels.Date(inspection.Date)
+        ModelPicker.IsVisible = inspection == null;
+        if (inspection == null) ModelPicker.SelectedIndex = (int)body;
+        string bodyName = body switch
+        {
+            BodyStyle.Hatchback => "Хэтчбек", BodyStyle.Sedan => "Седан", _ => "Внедорожник"
+        };
+        YearLabel.Text = (inspection != null ? Bodies[(int)body] : "3D · " + bodyName) + "   /   " + (inspection is not null ? "Осмотр · " + Labels.Date(inspection.Date)
             : garage.Year?.ToString() ?? "Год не указан") + (inspection is null && _isDemo ? "   /   Демо" : "");
         Look.IsVisible = inspection == null;
         var forecast = _planner.Calculate(journal, Today, _preferences.Days, _preferences.Pace);
@@ -170,6 +186,7 @@ public partial class MainWindow
             }
         };
         var switchedBody = Scene.Body != body;
+        if (switchedBody) _part = null;
         Scene.Configure(body, garage.Paint, garage.Rims, _preferences.Light, marks);
         if (switchedBody && _mode == Mode.Cabin) Scene.Preset(5);
         Scene.Select(_part, false);

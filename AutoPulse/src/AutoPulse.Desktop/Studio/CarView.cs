@@ -52,7 +52,9 @@ public sealed class CarView : Control
         if (_car?.Style != style)
         {
             _car = CarModel.Load(style);
+            _openings.Clear();
             Reset();
+            _view = _goal;
         }
         (_paint, _rims, _light, _marks) = (Rgb(paint), Rgb(rims), light, marks);
         Redraw();
@@ -60,6 +62,7 @@ public sealed class CarView : Control
 
     public void Reset()
     {
+        SetHover(null);
         _opened.Clear();
         _selected = null;
         Preset(0);
@@ -74,7 +77,7 @@ public sealed class CarView : Control
             2 => new(-MathF.PI / 2, .13f, 1.08f, new(0, .72f, 0)),
             3 => new(0, .065f, 1, new(0, .68f, 0)),
             4 => new(0, 1.568f, .95f, Vector3.Zero),
-            5 => new(-1.57f, .31f, 1, new(-.09f, _car?.Style == BodyStyle.Crossover ? 1.26f : 1.16f, -.315f), true),
+            5 => _car?.Driver ?? View.Home,
             _ => _opened.Count > 0 ? View.WithOpenPanels(.72f) : View.Home
         };
         if (_car?.Style == BodyStyle.Crossover && !_goal.Inside)
@@ -99,12 +102,14 @@ public sealed class CarView : Control
                 _ => key.EndsWith('L') ? -.42f : MathF.PI + .42f
             };
             _goal = View.WithOpenPanels(yaw);
+            if (_view.Inside) _view = _goal;
         }
         Start();
     }
 
     public void Select(string? key, bool focus = true)
     {
+        if (focus) SetHover(null);
         _selected = key;
         Redraw();
         if (!focus || _car is null || key is null) return;
@@ -114,16 +119,25 @@ public sealed class CarView : Control
             Preset(5);
             _goal = _goal with { Yaw = key switch
             {
-                "trimL" => 3, "trimR" => -.19f, "seats" => 1.46f, "console" => -1.05f, _ => -1.57f
-            }, Pitch = key == "console" ? .65f : .32f };
+                "trimL" => 3, "trimR" => -.19f, "seats" => 1.46f, "console" => -.94f,
+                "seatR" => .25f, "seatL" => 2.89f, "insideMirror" => -.97f, _ => -1.57f
+            }, Pitch = key switch
+            {
+                "console" or "floor" => .85f, "insideMirror" => -.16f, "seatR" or "seatL" => .44f,
+                _ => _goal.Pitch
+            }};
+            if (key is "seatR" or "seatL" or "seats")
+                _goal = _goal with { Target = _goal.Target with { Z = key == "seatL" ? .33f : key == "seatR" ? -.33f : 0 } };
         }
         else
         {
             if (key == "engine" && !Opened("hood")) Toggle("hood");
+            if (key == "cargo" && !Opened("trunk")) Toggle("trunk");
             var yaw = key.EndsWith('R') ? MathF.PI : 0;
             if (Math.Abs(center.Z) < .4f) yaw = center.X > 0 ? 1.38f : -1.38f;
             else if (Math.Abs(center.X) > 1.8f) yaw += Math.Sign(center.X) * (key.EndsWith('R') ? -1 : 1) * .95f;
             var pitch = key is "roof" or "hood" or "trunk" or "engine" ? .9f : .18f;
+            if (key == "cargo") pitch = .16f;
             float zoom = key is "roof" or "hood" or "trunk" ? 1.13f : 1.64f;
             _goal = new(yaw, pitch, zoom, center);
             if (_view.Inside) _view = View.Home;

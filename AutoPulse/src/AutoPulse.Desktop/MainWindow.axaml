@@ -118,12 +118,14 @@
     <ScrollViewer Grid.Row="1" Grid.Column="1" Name="BodyScroll" HorizontalScrollBarVisibility="Disabled">
       <Panel Name="PageHost" Margin="26,18,26,22" MaxWidth="1400">
         <StackPanel Name="HomePage" Spacing="14" IsVisible="False">
-          <Grid Name="GarageHeading" ColumnDefinitions="*,Auto">
+          <Grid Name="GarageHeading" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
             <StackPanel Spacing="2">
               <TextBlock Name="ModelLabel" Classes="title" TextWrapping="Wrap" />
               <TextBlock Name="YearLabel" Classes="muted" FontSize="13" />
             </StackPanel>
-            <Button Grid.Column="1" Name="Look" Classes="selected" Click="RenameCar" VerticalAlignment="Center">Настроить авто</Button>
+            <ComboBox Grid.Column="1" Name="ModelPicker" VerticalAlignment="Center" MinWidth="228"
+                      AutomationProperties.Name="3D-модель" ToolTip.Tip="Сменить 3D-модель в гараже"/>
+            <Button Grid.Column="2" Name="Look" Classes="selected" Click="RenameCar" VerticalAlignment="Center">Настроить авто</Button>
           </Grid>
           <Grid Name="StudioLayout" ColumnDefinitions="*,Auto" ColumnSpacing="0">
             <Border Name="StudioFrame" Classes="card" ClipToBounds="True">

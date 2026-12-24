@@ -10,7 +10,7 @@ namespace AutoPulse.Desktop;
 
 internal static partial class JournalDialogs
 {
-    internal static readonly string[] Bodies = ["Седан", "Хэтчбек", "Кроссовер"];
+    internal static readonly string[] Bodies = ["Tesla Model 3", "Honda e", "Toyota Land Cruiser 200"];
     internal static readonly string[] Variants = ["Эконом", "Стандарт", "Максимум"];
     internal static readonly string[] Severity = ["Без повреждения", "Лёгкое", "Среднее", "Сильное"];
     internal static readonly string[] States = ["Заводское покрытие", "Повторная покраска", "Следы кузовного ремонта",

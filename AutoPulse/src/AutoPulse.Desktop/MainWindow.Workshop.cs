@@ -54,11 +54,12 @@ public partial class MainWindow
         panel.Add(Columns("*,Auto", Heading(item.Name), Link("Закрыть", () => PickPart(null))));
         panel.Add(Text(item.Location, "accentText"));
         panel.Add(Text(item.Purpose, "muted"));
-        if (key.StartsWith("door", StringComparison.Ordinal) || key is "hood" or "trunk")
+        string hinge = key.StartsWith("handle", StringComparison.Ordinal) ? "door" + key[^2..] : key;
+        if (hinge.StartsWith("door", StringComparison.Ordinal) || hinge is "hood" or "trunk")
         {
-            panel.Add(Link(Scene.Opened(key) ? "Закрыть деталь" : "Открыть деталь", () =>
+            panel.Add(Link(Scene.Opened(hinge) ? "Закрыть деталь" : "Открыть деталь", () =>
             {
-                Scene.Toggle(key);
+                Scene.Toggle(hinge);
                 RenderDrawer(_session.Current);
             }, "selected"));
         }
