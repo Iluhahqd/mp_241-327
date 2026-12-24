@@ -20,7 +20,7 @@
             <TextBlock Name="FileLabel" MaxWidth="194" TextTrimming="CharacterEllipsis" Classes="muted"/>
           </Border>
         </StackPanel>
-        <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+        <ScrollViewer Name="ToolScroll" Grid.Column="1" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
           <StackPanel Name="Tools" Orientation="Horizontal" Spacing="3" VerticalAlignment="Center">
             <Button Name="OpenButton" Click="OpenClicked"/>
             <Button Name="SaveButton" Click="SaveClicked"/>

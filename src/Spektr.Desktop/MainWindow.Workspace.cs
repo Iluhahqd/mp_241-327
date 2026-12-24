@@ -142,7 +142,7 @@ public partial class MainWindow
         Header.IsVisible = ViewTools.IsVisible = ConsolePanel.IsVisible = Footer.IsVisible = !_full;
         ExitFull.IsVisible = _full;
         FileInfo.IsVisible = width >= 1190;
-        Tools.IsVisible = ThemeBox.IsVisible = HelpButton.IsVisible = !narrow;
+        ToolScroll.IsVisible = ThemeBox.IsVisible = HelpButton.IsVisible = !narrow;
         Brand.IsVisible = !tiny;
         FootHint.IsVisible = !narrow;
         Editor.Margin = _full ? default : new Thickness(mini ? 8 : 18, 10, mini ? 8 : 18, mini ? 6 : 16);

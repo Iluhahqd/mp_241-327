@@ -53,12 +53,7 @@ internal static partial class Dialogs
     {
         var body = new StackPanel { Spacing = 10 };
         var dialog = Panel(owner, "Цвет точки", 460, 810, body);
-        var view = new ColorView
-        {
-            IsAlphaEnabled = true, IsAlphaVisible = false, IsHexInputVisible = false,
-            IsColorPaletteVisible = false, IsColorComponentsVisible = false, IsColorModelVisible = false,
-            IsColorPreviewVisible = false, IsAccentColorsVisible = false, HorizontalAlignment = HorizontalAlignment.Center
-        };
+        var view = new ColorPlane();
         var hex = Field(value.Hex, 106);
         var preview = new Border { Width = 39, Height = 32, CornerRadius = new(7) };
         var star = Action("♡");
@@ -68,7 +63,7 @@ internal static partial class Dialogs
         message.Classes.Add("muted");
         var model = Choices(["RGB", "HSV", "HSL"]);
         model.Width = 86;
-        var channels = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
+        var channels = new StackPanel { Margin = new Thickness(6, 0, 0, 0), Orientation = Orientation.Horizontal, Spacing = 5 };
         var components = new[] { Field("", 58), Field("", 58), Field("", 58) };
         var labels = components.Select(_ => new TextBlock { Classes = { "label" } }).ToArray();
         for (int i = 0; i < 3; i++)
@@ -115,8 +110,8 @@ internal static partial class Dialogs
             syncing = true;
             value = color;
             message.Text = "";
-            view.Color = Color.FromUInt32((uint)value.Argb);
-            preview.Background = new SolidColorBrush(view.Color);
+            view.Set(value);
+            preview.Background = new SolidColorBrush(Color.FromUInt32((uint)value.Argb));
             hex.Text = value.Hex;
             alpha.Text = value.Alpha.ToString();
             opacity.Value = value.Alpha;
@@ -189,7 +184,7 @@ internal static partial class Dialogs
             });
         opacity.ValueChanged += (_, _) => SetColor(value with { Alpha = (byte)opacity.Value });
         model.SelectionChanged += (_, _) => SetColor(value);
-        view.ColorChanged += (_, e) => SetColor(new(e.NewColor.R, e.NewColor.G, e.NewColor.B, e.NewColor.A));
+        view.Picked += color => SetColor(color with { Alpha = value.Alpha });
         harmony.SelectionChanged += (_, _) => Swatches(samples, Palette());
         apply.Click += (_, _) => dialog.Close(new[] { value });
         use.Click += (_, _) => dialog.Close(Palette());
@@ -212,8 +207,14 @@ internal static partial class Dialogs
         Swatches(recent, library.Recent.Select(RgbColor.Parse));
         Swatches(favorites, library.Colors.Select(RgbColor.Parse));
         SetColor(value);
-        body.Children.Add(new Viewbox { Child = view, Height = 214 });
-        body.Children.Add(new WrapPanel { Children = { preview, hex, star, copy, paste } });
+        body.Children.Add(view);
+        var values = new WrapPanel();
+        foreach (var control in new Control[] { preview, hex, star, copy, paste })
+        {
+            control.Margin = new Thickness(0, 0, 6, 2);
+            values.Children.Add(control);
+        }
+        body.Children.Add(values);
         body.Children.Add(new WrapPanel { Children = { model, channels } });
         body.Children.Add(opacityRow);
         body.Children.Add(Heading("Гармония"));
@@ -221,7 +222,10 @@ internal static partial class Dialogs
         body.Children.Add(samples);
         body.Children.Add(message);
         body.Children.Add(Actions(use, apply));
-        body.Children.Add(Paragraph("Избранные цвета"));
+        var favoriteTitle = Paragraph("Избранные цвета");
+        favoriteTitle.IsVisible = favorites.Children.Count > 0;
+        star.Click += (_, _) => favoriteTitle.IsVisible = favorites.Children.Count > 0;
+        body.Children.Add(favoriteTitle);
         body.Children.Add(favorites);
         if (recent.Children.Count > 0)
         {

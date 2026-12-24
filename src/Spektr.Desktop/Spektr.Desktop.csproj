@@ -6,7 +6,6 @@
   <ItemGroup>
     <PackageReference Include="Avalonia.Desktop" Version="11.3.23" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.23" />
-    <PackageReference Include="Avalonia.Controls.ColorPicker" Version="11.3.23" />
     <ProjectReference Include="../Spektr.Core/Spektr.Core.csproj" />
     <InternalsVisibleTo Include="Spektr.Tests" />
     <AvaloniaResource Include="Assets/**" />
