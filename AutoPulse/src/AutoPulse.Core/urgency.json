@@ -1,0 +1,222 @@
+[
+  {
+    "category": "Двигатель",
+    "symptomName": "Давление масла",
+    "question": "Красная маслёнка загорелась при работающем моторе?",
+    "part": "engine",
+    "critical": true,
+    "reason": "Возможна потеря давления масла. Даже короткая работа без смазки опасна для двигателя.",
+    "action": "После остановки заглушите мотор. Не запускайте его повторно до проверки давления.",
+    "source": "Ford · Индикация неисправностей",
+    "url": "https://www.fordservicecontent.com/Ford_Content/Catalog/owner_information/FIESTAWT.pdf#page=44"
+  },
+  {
+    "category": "Двигатель",
+    "symptomName": "Мигает Check Engine",
+    "question": "Значок мотора мигает при работе двигателя?",
+    "part": "engine",
+    "critical": true,
+    "reason": "Возможны пропуски зажигания и перегрев нейтрализатора.",
+    "action": "Не разгоняйтесь. После остановки заглушите мотор и организуйте диагностику.",
+    "source": "Ford · Индикация неисправностей",
+    "url": "https://www.fordservicecontent.com/Ford_Content/Catalog/owner_information/FIESTAWT.pdf#page=44"
+  },
+  {
+    "category": "Тормозная система",
+    "symptomName": "Красное предупреждение",
+    "question": "Красный индикатор тормозов остался при отпущенном стояночном тормозе?",
+    "part": "wheelFL",
+    "critical": true,
+    "reason": "Сигнал может указывать на потерю жидкости или неисправность тормозов.",
+    "action": "Не проверяйте эффективность тормозов на дороге. Требуется эвакуация.",
+    "source": "Volkswagen · Тормозная система",
+    "url": "https://www.volkswagen.co.uk/en/owners-and-services/my-car/warning-light/brake-system.html"
+  },
+  {
+    "category": "Тормозная система",
+    "symptomName": "Скрежет или слабое торможение",
+    "question": "Педаль проваливается, торможение ухудшилось или слышен скрежет металла?",
+    "part": "wheelFL",
+    "critical": true,
+    "reason": "Тормозной путь может увеличиться. Причину нужно установить на месте.",
+    "action": "Сохраняйте дистанцию, предупредите других участников движения. Вызовите эвакуатор.",
+    "source": "RAC · Шум тормозов",
+    "url": "https://www.rac.co.uk/drive/advice/car-maintenance/squeaky-brakes-causes-and-solutions/"
+  },
+  {
+    "category": "Рулевое управление",
+    "symptomName": "Руль стал тяжёлым",
+    "question": "Усилие резко выросло или загорелся красный символ руля?",
+    "part": "steering",
+    "critical": true,
+    "reason": "Помощь усилителя могла пропасть. Управление может потребовать большего усилия.",
+    "action": "Избегайте резких манёвров. Нужна проверка рулевого механизма.",
+    "source": "Volkswagen · Усилитель руля",
+    "url": "https://www.volkswagen.co.uk/en/owners-and-services/my-car/warning-light/power-assisted-steering-red.html"
+  },
+  {
+    "category": "Рулевое управление",
+    "symptomName": "Вибрация руля",
+    "question": "Руль сильно бьёт или машина перестала держать направление?",
+    "part": "steering",
+    "critical": true,
+    "reason": "Возможна проблема с колесом, тормозами или подвеской.",
+    "action": "Не пытайтесь воспроизвести вибрацию на скорости. Организуйте осмотр на месте.",
+    "source": "RAC · Вибрация руля",
+    "url": "https://www.rac.co.uk/drive/advice/car-maintenance/reasons-why-your-steering-wheel-is-shaking-or-trembling/"
+  },
+  {
+    "category": "Электрооборудование",
+    "symptomName": "Сбой зарядки",
+    "question": "Символ аккумулятора остался гореть после запуска?",
+    "part": "hood",
+    "critical": true,
+    "reason": "Бортовая сеть может потерять питание во время движения.",
+    "action": "Отключите необязательные потребители, сохраняя нужное освещение. Проверьте систему зарядки в сервисе.",
+    "source": "Ford · Индикация неисправностей",
+    "url": "https://www.fordservicecontent.com/Ford_Content/Catalog/owner_information/FIESTAWT.pdf#page=44"
+  },
+  {
+    "category": "Электрооборудование",
+    "symptomName": "Не работает наружный свет",
+    "question": "Отказала фара или есть сообщение о перегоревшей лампе?",
+    "part": "lightL",
+    "critical": false,
+    "reason": "Недостаточная видимость ухудшает безопасность, особенно ночью.",
+    "action": "Проверьте освещение на стоянке с помощником. Восстановите свет перед поездкой.",
+    "source": "Ford · Индикация неисправностей",
+    "url": "https://www.fordservicecontent.com/Ford_Content/Catalog/owner_information/FIESTAWT.pdf#page=44"
+  },
+  {
+    "category": "Система охлаждения",
+    "symptomName": "Высокая температура",
+    "question": "Температура в красной зоне или горит индикатор перегрева?",
+    "part": "hood",
+    "critical": true,
+    "reason": "Мотор может перегреться и получить серьёзные повреждения.",
+    "action": "Выключите двигатель после остановки. Не открывайте крышку горячей системы охлаждения.",
+    "source": "Ford · Индикация неисправностей",
+    "url": "https://www.fordservicecontent.com/Ford_Content/Catalog/owner_information/FIESTAWT.pdf#page=44"
+  },
+  {
+    "category": "Система охлаждения",
+    "symptomName": "Уходит антифриз",
+    "question": "Уровень в остывшей системе заметно снизился или видна течь антифриза?",
+    "part": "hood",
+    "critical": true,
+    "reason": "При утечке система может перестать отводить тепло.",
+    "action": "Заглушите мотор после остановки. Не открывайте горячий бачок. Нужна проверка герметичности.",
+    "source": "RAC · Утечки",
+    "url": "https://www.rac.co.uk/drive/advice/know-how/car-leaking-how-to-identify-liquid-dripping-from-your-car-and-what-to-do/"
+  },
+  {
+    "category": "Подвеска",
+    "symptomName": "Машину уводит",
+    "question": "После удара автомобиль тянет в сторону или он заметно накренился?",
+    "part": "wheelFL",
+    "critical": true,
+    "reason": "Повреждение подвески или шины может нарушить устойчивость.",
+    "action": "Не проверяйте машину в повороте. Нужен осмотр колёс и подвески на месте.",
+    "source": "RAC · Подвеска",
+    "url": "https://www.rac.co.uk/car-care/car-repairs/suspension-repairs"
+  },
+  {
+    "category": "Подвеска",
+    "symptomName": "Раскачивание кузова",
+    "question": "Кузов стал сильно раскачиваться после неровностей?",
+    "part": "wheelBL",
+    "critical": false,
+    "reason": "Возможно ухудшение контакта колёс с дорогой из-за неисправности подвески.",
+    "action": "Не устраивайте пробный заезд. Обратитесь за проверкой амортизаторов и креплений.",
+    "source": "RAC · Подвеска",
+    "url": "https://www.rac.co.uk/car-care/car-repairs/suspension-repairs"
+  },
+  {
+    "category": "Колёса",
+    "symptomName": "Шина теряет воздух",
+    "question": "Колесо заметно спущено или давление быстро падает?",
+    "part": "wheelFL",
+    "critical": true,
+    "reason": "Движение на спущенной шине может повредить её каркас и привести к потере контроля.",
+    "action": "Избегайте резкого торможения. Не выезжайте на повреждённой шине. Организуйте замену в безопасном месте.",
+    "source": "Michelin · Прокол шины",
+    "url": "https://www.michelin.co.uk/auto/advice/change-tyres/flat-tyre"
+  },
+  {
+    "category": "Колёса",
+    "symptomName": "Вздутие боковины",
+    "question": "На боковине видна выпуклость или обнажён корд?",
+    "part": "wheelFL",
+    "critical": true,
+    "reason": "Повреждение каркаса создаёт риск внезапного разрыва.",
+    "action": "Не нагружайте это колесо. Организуйте замену шины или эвакуацию.",
+    "source": "Michelin · Боковина шины",
+    "url": "https://www.michelin.co.uk/auto/advice/change-tyres/damaged-sidewall"
+  },
+  {
+    "category": "Индикаторы приборной панели",
+    "symptomName": "ABS",
+    "question": "Горит только жёлтый ABS при обычном усилии на педали?",
+    "part": "dash",
+    "critical": false,
+    "reason": "Антиблокировочная функция может быть недоступна. При красной лампе тормозов ситуация критическая.",
+    "action": "Обратитесь в сервис для немедленной проверки ABS. При красном сигнале вызовите эвакуатор.",
+    "source": "Ford · Индикация неисправностей",
+    "url": "https://www.fordservicecontent.com/Ford_Content/Catalog/owner_information/FIESTAWT.pdf#page=44"
+  },
+  {
+    "category": "Индикаторы приборной панели",
+    "symptomName": "Подушки безопасности",
+    "question": "Лампа подушек не гаснет после самопроверки?",
+    "part": "dash",
+    "critical": false,
+    "reason": "При аварии система пассивной защиты может сработать неправильно.",
+    "action": "Не разбирайте элементы SRS. Перед поездкой согласуйте проверку со специалистом.",
+    "source": "Ford · Индикация неисправностей",
+    "url": "https://www.fordservicecontent.com/Ford_Content/Catalog/owner_information/FIESTAWT.pdf#page=44"
+  },
+  {
+    "category": "Утечки технических жидкостей",
+    "symptomName": "Запах топлива",
+    "question": "Есть сильный запах бензина или подозрение на течь топлива?",
+    "part": "wingBR",
+    "critical": true,
+    "reason": "Пары топлива могут воспламениться.",
+    "action": "После остановки выключите двигатель, отойдите от машины, исключите огонь и искры. При угрозе возгорания вызовите экстренные службы.",
+    "source": "RAC · Утечки",
+    "url": "https://www.rac.co.uk/drive/advice/know-how/car-leaking-how-to-identify-liquid-dripping-from-your-car-and-what-to-do/"
+  },
+  {
+    "category": "Утечки технических жидкостей",
+    "symptomName": "Следы у колеса",
+    "question": "Подозреваете утечку тормозной жидкости у колеса или под машиной?",
+    "part": "wheelFL",
+    "critical": true,
+    "reason": "Разгерметизация тормозного контура может привести к потере торможения.",
+    "action": "Не прикасайтесь к жидкости и не проверяйте тормоза на ходу. Нужен эвакуатор.",
+    "source": "RAC · Утечки",
+    "url": "https://www.rac.co.uk/drive/advice/know-how/car-leaking-how-to-identify-liquid-dripping-from-your-car-and-what-to-do/"
+  },
+  {
+    "category": "Посторонние звуки",
+    "symptomName": "Стук на неровностях",
+    "question": "Глухой стук повторяется при проезде небольших неровностей?",
+    "part": "wheelFL",
+    "critical": false,
+    "reason": "Так могут проявляться люфт креплений или износ элементов подвески.",
+    "action": "Не пытайтесь повторить симптом. Организуйте проверку креплений и подвески.",
+    "source": "RAC · Необычные звуки",
+    "url": "https://www.rac.co.uk/drive/advice/know-how/guide-to-unusual-vehicle-noises/"
+  },
+  {
+    "category": "Посторонние звуки",
+    "symptomName": "Писк при торможении",
+    "question": "При торможении регулярно слышен высокий писк без скрежета и ухудшения торможения?",
+    "part": "wheelFL",
+    "critical": false,
+    "reason": "Возможны вибрации колодок или их износ. По звуку нельзя определить остаток накладки.",
+    "action": "Перед поездкой проверьте колодки и диски в сервисе. При скрежете или ухудшении торможения нужна эвакуация.",
+    "source": "RAC · Шум тормозов",
+    "url": "https://www.rac.co.uk/drive/advice/car-maintenance/squeaky-brakes-causes-and-solutions/"
+  }
+]
