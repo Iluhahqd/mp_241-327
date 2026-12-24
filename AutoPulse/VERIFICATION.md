@@ -10,6 +10,22 @@ dotnet run --project AutoPulse/src/AutoPulse.Desktop -c Release --no-build
 
 На Windows, если в PATH есть только системная среда выполнения, вместо `dotnet` можно использовать `powershell.exe -NoProfile -File .vscode/dotnet-win.ps1`. Для обычного запуска есть [Run.cmd](Run.cmd).
 
+## Проверка на macOS
+
+Запуск из ZIP и все 40 тестов прошли в трёх конфигурациях.
+
+| Система | Процессор | Размер окна при проверке |
+| --- | --- | --- |
+| [macOS 15](https://github.com/Iluhahqd/mp_241-327/actions/runs/51683895760/job/159765677874) | Apple Silicon | 1024 × 681 |
+| [macOS 15](https://github.com/Iluhahqd/mp_241-327/actions/runs/51683895760/job/159765677608) | Intel | 1240 × 888 |
+| [macOS 26](https://github.com/Iluhahqd/mp_241-327/actions/runs/51685324522/job/159770366699) | Apple Silicon | 1024 × 674 |
+
+[GitHub Actions](../.github/workflows/autopulse-macos.yml) повторяет тесты на macOS 26 для Apple Silicon и macOS 15 для Intel при изменении кода приложения. Затем скрипт [package.sh](tools/macos/package.sh) собирает автономное приложение. Среда .NET и управляемые сборки входят в исполняемый файл. Библиотеки Avalonia, Skia и HarfBuzz подписываются перед подписью пакета.
+
+Для проверки запуска используется именно ZIP. На каждом Mac сборка распаковывается в новый путь с пробелом, проходит проверку `codesign --verify --deep --strict` и открывается командой `open`. [Проверка окна](tools/macos/check-window.swift) сверяет путь запущенного приложения и идентификатор процесса с информацией об окнах macOS. Архив становится доступен для скачивания, если в течение 40 секунд появилось окно не меньше 900 × 560.
+
+Проверка не включает запуск после скачивания через браузер с пометкой карантина. У пакета локальная подпись, без сертификата Developer ID и нотариального заверения Apple.
+
 ## Результаты на Windows x64
 
 Проверено с SDK 10.0.405 и Avalonia 11.3.23. В Release сборка прошла без ошибок и предупреждений. Прошли 40 тестов. Графическое окно запускалось и отвечало на сообщения Windows. Скрипт Run.cmd открывал приложение и завершался после закрытия окна.
@@ -39,7 +55,7 @@ dotnet test AutoPulse/AutoPulse.slnx -c Release --no-build --no-restore
 
 ## Границы проверки
 
-- Не запускались macOS на Apple Silicon и Linux. Мобильные сборки исходным решением не предусмотрены.
+- На macOS 14 и Linux запуск не проверялся. Мобильные сборки исходным решением не предусмотрены.
 - Задача сборки VS Code проверена запуском той же команды. Сеанс отладки F5 в редакторе не проводился. Для него требуется расширение Microsoft C#.
 - Сетевой адаптер оставался включён. Ссылки поиска проверены по доменам и кодированию параметров. Реальные объявления и доступность внешних площадок не проверялись.
 - Родные системные диалоги выбора файла, импорт с физической камеры и повторное открытие файла вручную после перезапуска Desktop не проверялись. Чтение, сохранение, вложения и новый запуск CLI проверялись отдельно.
@@ -52,7 +68,8 @@ dotnet test AutoPulse/AutoPulse.slnx -c Release --no-build --no-restore
 | Каталог | Файлы |
 | --- | --- |
 | Корень и .vscode | README.md, tasks.json, launch.json, extensions.json, dotnet-win.ps1 |
-| AutoPulse | README.md, Run.cmd, MODELS.md, VERIFICATION.md, tools/cars.py, tools/geom.py, tools/simplify.mjs |
+| AutoPulse | README.md, Run.cmd, Run.command, MODELS.md, VERIFICATION.md, tools/cars.py, tools/geom.py, tools/simplify.mjs |
+| AutoPulse/tools/macos | Info.plist, package.sh, check-window.swift |
 | examples | garage.png, light.png, dashboard.png, expenses.png, bumper.png, toyota-open.png, tesla.png, honda.png, три вида салона |
 | src/AutoPulse.Core | AutoPulse.Core.csproj, Journal.cs, JournalFile.cs, Garage.cs, DemoJournal.cs, Parts.cs, Urgency.cs, urgency.json |
 | src/AutoPulse.Desktop | App.axaml, MainWindow.axaml, MainWindow.axaml.cs, MainWindow.Files.cs, MainWindow.Views.cs, MainWindow.Expenses.cs, MainWindow.Garage.cs, MainWindow.Inspections.cs, MainWindow.Workshop.cs, JournalDialogs.cs, WorkshopDialogs.cs, ReportPdf.cs, SpendingChart.cs |

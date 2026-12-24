@@ -10,6 +10,35 @@
 
 ## Запуск
 
+### macOS
+
+Для [поддерживаемых версий macOS](https://learn.microsoft.com/ru-ru/dotnet/core/install/macos) начиная с macOS 14 доступны два варианта. Тип процессора указан в меню Apple → «Об этом Mac».
+
+| Процессор | Архив со встроенной .NET | SDK для запуска из исходников |
+| --- | --- | --- |
+| Apple M1, M2, M3 и новее | `AutoPulse-osx-arm64.zip` | Arm64 |
+| Intel | `AutoPulse-osx-x64.zip` | x64 |
+
+**Готовое приложение.** Войдите в GitHub и откройте [сборки AutoPulse macOS](https://github.com/Iluhahqd/mp_241-327/actions?query=workflow%3A%22AutoPulse+macOS%22). Выберите успешный запуск, скачайте подходящий ZIP в разделе Artifacts и распакуйте его. Перетащите `AutoPulse.app` в «Программы» и откройте двойным щелчком. Архивы хранятся 30 дней. Для этой версии не нужны .NET SDK, VS Code и доступ к NuGet.
+
+Пакет подписан локально без Apple Developer ID и нотариального заверения Apple. Если macOS блокирует загруженное приложение, можно собрать его из исходников на своём Mac. Отключать защиту системы для этого не требуется.
+
+**Из исходников.** Установите [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) для своего процессора. В полной копии репозитория дважды нажмите [Run.command](Run.command) в папке AutoPulse. Для первого запуска нужен доступ к NuGet. Если при копировании потерялось право запуска, выполните в Терминале из корня репозитория
+
+```sh
+/bin/sh AutoPulse/Run.command
+```
+
+Чтобы создать собственный ZIP со встроенной средой выполнения на Mac с .NET 10 SDK и инструментами командной строки Xcode, выполните из корня репозитория
+
+```sh
+/bin/sh AutoPulse/tools/macos/package.sh
+```
+
+Скрипт сам определит архитектуру. Для явного выбора добавьте аргумент `osx-arm64` или `osx-x64`. Архив появится в `AutoPulse/bin/macos`. Файлы журнала можно переносить между macOS и Windows.
+
+### Запуск из IDE и на Windows
+
 Установите [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). Откройте `AutoPulse.slnx` в Visual Studio 2026 или откройте папку проекта в Visual Studio Code с расширением C# Dev Kit. Все команды ниже выполняются из папки AutoPulse.
 
 **Windows.** Запустите [Run.cmd](Run.cmd) двойным щелчком. Скрипт использует SDK 10 из пользовательской папки или системной установки. При первом запуске нужен доступ к NuGet.
