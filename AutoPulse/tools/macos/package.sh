@@ -25,15 +25,16 @@ plutil -lint "$app/Contents/Info.plist"
 
 /bin/sh .vscode/dotnet-mac.sh publish AutoPulse/src/AutoPulse.Desktop \
     -c Release -r "$rid" --self-contained true -o "$bin" \
+    -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=false \
     -p:PublishTrimmed=false -p:DebugType=None -p:DebugSymbols=false
-chmod +x "$bin/AutoPulse.Desktop" "$bin/createdump"
-for name in AutoPulse.Desktop AutoPulse.Desktop.dll libAvaloniaNative.dylib \
-    libSkiaSharp.dylib libHarfBuzzSharp.dylib libcoreclr.dylib; do
+chmod +x "$bin/AutoPulse.Desktop"
+for name in AutoPulse.Desktop libAvaloniaNative.dylib \
+    libSkiaSharp.dylib libHarfBuzzSharp.dylib; do
     test -s "$bin/$name" || { echo "Отсутствует $name" >&2; exit 1; }
 done
 
 # Локальная подпись без Apple Developer ID. Сначала подписываем вложенные файлы.
-for native in "$bin"/*.dylib "$bin/createdump"; do
+for native in "$bin"/*.dylib; do
     lipo "$native" -verify_arch "$cpu"
     codesign --force --sign - "$native"
 done
