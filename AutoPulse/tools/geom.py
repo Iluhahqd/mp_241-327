@@ -7,11 +7,11 @@ from scipy.sparse.csgraph import connected_components
 
 
 def split(p, t):
-    _, inv = np.unique(p.round(5), axis=0, return_inverse=True)
+    welded, inv = np.unique(p.round(5), axis=0, return_inverse=True)
     a, b, c = inv.reshape(-1)[t].T
     g = coo_matrix(
         (np.ones(2 * len(t), np.int8), (np.r_[a, b], np.r_[b, c])),
-        shape=(len(_), len(_)),
+        shape=(len(welded), len(welded)),
     )
     _, labels = connected_components(g, directed=False)
     labels = labels[a]

@@ -31,6 +31,44 @@ public class WorkshopTests
     }
 
     [AvaloniaFact]
+    public void SwitchingModelsRefreshesTheCabinAndCatalog()
+    {
+        var window = new MainWindow(new Preferences(), _ => Task.CompletedTask);
+        window.Show();
+        try
+        {
+            var picker = window.FindControl<ComboBox>("ModelPicker")!;
+            var scene = window.FindControl<CarView>("Scene")!;
+            var name = window.FindControl<TextBlock>("ModelLabel")!.Text;
+            Assert.Equal(BodyStyle.Crossover, scene.Body);
+            Click(window, "Салон");
+            foreach (var body in new[] { BodyStyle.Sedan, BodyStyle.Hatchback, BodyStyle.Crossover })
+            {
+                picker.SelectedIndex = (int)body;
+                Assert.Equal(body, scene.Body);
+                Assert.Equal(name, window.FindControl<TextBlock>("ModelLabel")!.Text);
+                Assert.True(scene.HasPart("steering"));
+                Assert.Equal(body != BodyStyle.Hatchback, scene.HasPart("quarterL"));
+                Assert.Equal(body == BodyStyle.Hatchback, scene.HasPart("plateF"));
+                Capture(window, body + "-cabin");
+            }
+            Click(window, "Кузов");
+            Click(window, "Ручка передней левой двери");
+            Click(window, "Открыть деталь");
+            Assert.True(scene.Opened("doorFL"));
+            picker.SelectedIndex = (int)BodyStyle.Sedan;
+            Assert.False(scene.Opened("doorFL"));
+            Click(window, "Передний багажник");
+            Assert.True(scene.Opened("hood"));
+        }
+        finally
+        {
+            window.Close();
+            if (window.OwnedWindows.SingleOrDefault() is { } prompt) Click(prompt, "Не сохранять");
+        }
+    }
+
+    [AvaloniaFact]
     public void GarageAndQuizDoNotMakeHttpRequests()
     {
         using var trace = new NetworkTrace();

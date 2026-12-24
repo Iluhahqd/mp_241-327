@@ -72,6 +72,7 @@ public sealed class CarView : Control
 
     public void Preset(int index)
     {
+        SetHover(null);
         _speed = 0;
         _goal = index switch
         {
@@ -133,13 +134,14 @@ public sealed class CarView : Control
         }
         else
         {
-            if (key == "engine" && !Opened("hood")) Toggle("hood");
+            bool underHood = key is "engine" or "frunk" or "serviceBay";
+            if (underHood && !Opened("hood")) Toggle("hood");
             if (key == "cargo" && !Opened("trunk")) Toggle("trunk");
             var yaw = key.EndsWith('R') ? MathF.PI : 0;
             if (Math.Abs(center.Z) < .4f) yaw = center.X > 0 ? 1.38f : -1.38f;
             else if (Math.Abs(center.X) > 1.8f) yaw += Math.Sign(center.X) * (key.EndsWith('R') ? -1 : 1) * .95f;
-            var pitch = key is "roof" or "hood" or "trunk" or "engine" ? .9f : .18f;
-            if (key == "cargo") pitch = .16f;
+            var pitch = underHood || key is "roof" or "hood" or "trunk" ? .9f : .18f;
+            if (key == "cargo") pitch = .38f;
             float zoom = key is "roof" or "hood" or "trunk" ? 1.13f : 1.64f;
             _goal = new(yaw, pitch, zoom, center);
             if (_view.Inside) _view = View.Home;

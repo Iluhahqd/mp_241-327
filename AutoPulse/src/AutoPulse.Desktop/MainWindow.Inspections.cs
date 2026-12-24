@@ -127,11 +127,12 @@ public partial class MainWindow
 
         var map = new Studio.CarView { Height = 290 };
         var garage = _session.Current.Garage;
+        var area = rule.Part == "engine" && garage.Body != BodyStyle.Crossover ? "hood" : rule.Part;
         map.Configure(garage.Body, garage.Paint, garage.Rims, _preferences.Light,
-            new() { [rule.Part] = _advice.Critical ? Red : Gold }, garage.RimDesign);
-        map.Select(rule.Part, false);
+            new() { [area] = _advice.Critical ? Red : Gold }, garage.RimDesign);
+        map.Select(area, false);
         if (rule.Part is "dash" or "steering") map.Preset(5);
-        else if (rule.Part == "engine") map.Toggle("hood");
+        else if (area == "engine") map.Toggle("hood");
         else if (rule.Part == "wingBR") map.Preset(2);
         else if (rule.Part == "wheelBL") map.Preset(3);
 

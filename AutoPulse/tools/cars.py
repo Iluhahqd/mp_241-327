@@ -246,24 +246,25 @@ class Car:
 def compartments(car, front, back):
     # Cargo well, side covers and service compartment on the EVs.
     x, y, w, l = front
-    car.box("engine", "black", (x, y - 0.17, 0), (l, 0.1, w))
+    compartment = "frunk" if car.name == "Sedan" else "serviceBay"
+    car.box(compartment, "black", (x, y - 0.17, 0), (l, 0.1, w))
     for sign in [-1, 1]:
-        car.box("engine", "dark", (x, y - 0.09, sign * w * 0.408), (l, 0.18, w * 0.185))
+        car.box(compartment, "dark", (x, y - 0.09, sign * w * 0.408), (l, 0.18, w * 0.185))
         for j in range(7):
             car.box(
-                "engine",
+                compartment,
                 "trim",
                 (x - 0.17 + j * 0.054, y + 0.002, sign * w * 0.412),
                 (0.018, 0.007, w * 0.117),
             )
         car.box(
-            "engine",
+            compartment,
             "dark",
             (x + sign * l * 0.423, y - 0.09, 0),
             (l * 0.154, 0.18, w * 0.64),
         )
-    car.box("engine", "trim", (x - l * 0.33, y - 0.015, 0), (0.04, 0.045, w * 0.52))
-    car.box("engine", "ice", (x - 0.06, y + 0.005, w * 0.41), (0.07, 0.014, 0.07))
+    car.box(compartment, "trim", (x - l * 0.33, y - 0.015, 0), (0.04, 0.045, w * 0.52))
+    car.box(compartment, "ice", (x - 0.06, y + 0.005, w * 0.41), (0.07, 0.014, 0.07))
     x, y, w, l = back
     car.box("cargo", "black", (x, y, 0), (l, 0.08, w))
     for sign in [-1, 1]:
@@ -387,7 +388,7 @@ def toyota():
         elif i <= 109:
             put("light?")
         elif i <= 113:
-            put("glassB?")
+            put("quarter?")
         elif i <= 130:
             put("lamp?")
         elif i == 132:
@@ -539,7 +540,7 @@ def tesla():
         elif i in [66, 90, 109, 121, 133]:
             put("roof")
         elif i in [76, 117]:
-            put("engine")
+            put("frunk")
         elif i in [92, 93, 143, 144]:
             put("wheel*?")
         elif i in [97, 99, 101]:
@@ -567,7 +568,7 @@ def tesla():
         elif i == 154:
             put("insideMirror")
         elif i == 156:
-            put("glassB?")
+            put("quarter?")
         elif i == 157:
             for q, lo, hi in split(p, t):
                 put("backGlass" if hi[0] < 0 else "roof", t[q])

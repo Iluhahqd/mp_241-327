@@ -46,7 +46,7 @@ public partial class MainWindow
 
     private void SetUpStudio()
     {
-        ModelPicker.ItemsSource = Bodies;
+        ModelPicker.ItemsSource = Bodies.Select(name => "3D  ·  " + name).ToArray();
         ModelPicker.SelectionChanged += (_, _) =>
         {
             var journal = _session.Current;
@@ -157,8 +157,10 @@ public partial class MainWindow
         {
             BodyStyle.Hatchback => "Хэтчбек", BodyStyle.Sedan => "Седан", _ => "Внедорожник"
         };
-        YearLabel.Text = (inspection != null ? Bodies[(int)body] : "3D · " + bodyName) + "   /   " + (inspection is not null ? "Осмотр · " + Labels.Date(inspection.Date)
-            : garage.Year?.ToString() ?? "Год не указан") + (inspection is null && _isDemo ? "   /   Демо" : "");
+        var caption = journal.Car == Bodies[(int)body] ? bodyName : "Автомобиль в журнале";
+        YearLabel.Text = inspection is not null
+            ? $"{Bodies[(int)body]}   /   Осмотр · {Labels.Date(inspection.Date)}"
+            : $"{caption}   /   {garage.Year?.ToString() ?? "Год не указан"}" + (_isDemo ? "   /   Демо" : "");
         Look.IsVisible = inspection == null;
         var forecast = _planner.Calculate(journal, Today, _preferences.Days, _preferences.Pace);
         var marks = new Dictionary<string, Vector3>();

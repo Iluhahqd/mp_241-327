@@ -19,7 +19,17 @@ public sealed class ModelTests
         {
             var model = CarModel.Load(style);
             Assert.All(model.Centers.Keys, key => Assert.Equal(key, Parts.Get(key).Key));
-            Assert.True(model.Centers.Count >= 55);
+            var optional = new[] { "plateF", "plateB", "quarterL", "quarterR", "wipers", "engine", "frunk", "serviceBay" };
+            Assert.Empty(Parts.All.Select(p => p.Key).Except(optional).Except(model.Centers.Keys));
+            var compartment = style switch
+            {
+                BodyStyle.Crossover => "engine", BodyStyle.Sedan => "frunk", _ => "serviceBay"
+            };
+            Assert.Contains(compartment, model.Centers.Keys);
+            Assert.Equal(style switch
+            {
+                BodyStyle.Crossover => 57, BodyStyle.Sedan => 59, _ => 58
+            }, model.Centers.Count);
             Assert.All(model.Meshes.Where(m => m.Map != null), m => Assert.Equal(m.Positions.Length, m.UV!.Length));
             Assert.Contains(model.Meshes, m => m.Map != null);
             Assert.All(model.Meshes, m => Assert.True(m.Positions.Length == m.Normals.Length && m.Indices.Max() < m.Positions.Length));
@@ -60,7 +70,7 @@ public sealed class ModelTests
             renderer.Draw(model, View.WithOpenPanels(.72f), new Vector3(210, 60, 40), new Vector3(85), opened, [], null, null, false, true);
             SaveFrame(renderer, style + "-open");
             Assert.DoesNotContain(Enumerable.Range(0, renderer.Width), x => renderer.Hit(x, 0) != null);
-            renderer.Draw(model, View.WithOpenPanels(-1.05f), new Vector3(120,155,187), new Vector3(125), opened, [], null, null, false, true);
+            renderer.Draw(model, View.WithOpenPanels(-1.05f), new Vector3(120, 155, 187), new Vector3(125), opened, [], null, null, false, true);
             SaveFrame(renderer, style + "-rear");
             if (Environment.GetEnvironmentVariable("AUTOPULSE_SCREENSHOTS") is { } dir)
             {

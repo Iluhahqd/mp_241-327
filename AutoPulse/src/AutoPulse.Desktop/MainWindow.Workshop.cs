@@ -54,6 +54,7 @@ public partial class MainWindow
         panel.Add(Columns("*,Auto", Heading(item.Name), Link("Закрыть", () => PickPart(null))));
         panel.Add(Text(item.Location, "accentText"));
         panel.Add(Text(item.Purpose, "muted"));
+        if (!Scene.HasPart(key)) panel.Add(Text("На этой модели деталь нельзя выделить отдельно.", "muted"));
         string hinge = key.StartsWith("handle", StringComparison.Ordinal) ? "door" + key[^2..] : key;
         if (hinge.StartsWith("door", StringComparison.Ordinal) || hinge is "hood" or "trunk")
         {
