@@ -34,10 +34,10 @@ done
 
 # Локальная подпись без Apple Developer ID. Сначала подписываем вложенные файлы.
 for native in "$bin"/*.dylib "$bin/createdump"; do
-    lipo -verify_arch "$cpu" "$native"
+    lipo "$native" -verify_arch "$cpu"
     codesign --force --sign - "$native"
 done
-lipo -verify_arch "$cpu" "$bin/AutoPulse.Desktop"
+lipo "$bin/AutoPulse.Desktop" -verify_arch "$cpu"
 codesign --force --sign - "$app"
 codesign --verify --deep --strict --verbose=2 "$app"
 

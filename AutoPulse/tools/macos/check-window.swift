@@ -8,7 +8,7 @@ let bundle = Bundle(url: url)!
 let end = Date().addingTimeInterval(40)
 while Date() < end {
     let instances = NSRunningApplication.runningApplications(withBundleIdentifier: bundle.bundleIdentifier!)
-    if let app = instances.first(where: { $0.bundleURL?.resolvingSymlinksInPath() == url }),
+    if let app = instances.first(where: { $0.bundleURL?.resolvingSymlinksInPath().path == url.path }),
        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
                                               kCGNullWindowID) as? [[String: Any]] {
         for window in windows {
