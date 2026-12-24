@@ -92,6 +92,7 @@ public partial class MainWindow : Window
             : "Пробег пока не указан";
 
         var name = _session.Path is { } path ? Path.GetFileName(path) : _isDemo ? "Демонстрационный журнал" : "Новый автожурнал";
+        if (_isDemo && _session.Path != null) name += " · Демо";
         FileLabel.Text = _session.IsDirty ? $"{name} · изменён" : name;
         Title = _session.IsDirty ? "Автопульс — журнал автомобиля *" : "Автопульс — журнал автомобиля";
 

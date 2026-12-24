@@ -5,6 +5,8 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
+using Avalonia.Input;
+using AutoPulse.Desktop.Studio;
 using Avalonia.VisualTree;
 using SkiaSharp;
 using Xunit;
@@ -46,6 +48,65 @@ public class WorkshopTests
             }
         }
         finally { File.Delete(file); }
+    }
+
+    [AvaloniaFact]
+    public void ClickOnBodyOpensDrawerAndFullScreenCanBeExited()
+    {
+        var window = new MainWindow(new Preferences(), _ => Task.CompletedTask);
+        window.Show();
+        try
+        {
+            window.UpdateLayout();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            var scene = window.FindControl<CarView>("Scene")!;
+            var point = scene.TranslatePoint(new Point(scene.Bounds.Width * .56, scene.Bounds.Height * .53), window)!.Value;
+            window.MouseMove(point);
+            window.MouseDown(point, MouseButton.Left);
+            window.MouseUp(point, MouseButton.Left);
+            window.UpdateLayout();
+            Assert.True(window.FindControl<ScrollViewer>("PartDrawer")!.IsVisible);
+            var label = window.FindControl<TextBlock>("HoverLabel")!.Text;
+            Assert.Contains(Parts.All, part => part.Name == label);
+            window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.F11 });
+            Assert.False(window.FindControl<Border>("Sidebar")!.IsVisible);
+            window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape });
+            Assert.True(window.FindControl<Border>("Sidebar")!.IsVisible);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task InspectionSavesMeasurementsAndDoesNotAddExpenses()
+    {
+        var window = new MainWindow(new Preferences(), _ => Task.CompletedTask);
+        window.Show();
+        try
+        {
+            var journal = Journal.Empty("Моя машина");
+            var newInspection = JournalDialogs.NewInspectionAsync(window, journal);
+            var create = Assert.Single(window.OwnedWindows);
+            Fields(create)[0].Text = "Другая машина";
+            Submit(create);
+            var inspecting = await newInspection.WaitAsync(TimeSpan.FromSeconds(2));
+            var report = inspecting!.Garage.Inspections.Single();
+            var add = JournalDialogs.FindingAsync(window, inspecting, report, "wingFR");
+            var form = Assert.Single(window.OwnedWindows);
+            var fields = Fields(form);
+            fields[0].Text = "301";
+            fields[1].Text = "Двойной слой";
+            fields[2].Text = "5400";
+            form.GetVisualDescendants().OfType<CheckBox>().Single(b => Equals(b.Content, "Повторная покраска")).IsChecked = true;
+            Capture(form, "finding");
+            Submit(form);
+            var saved = await add.WaitAsync(TimeSpan.FromSeconds(2));
+            var finding = saved!.Garage.Inspections.Single().Findings.Single();
+            Assert.Equal(301, finding.Microns);
+            Assert.Equal(5400, finding.Cost);
+            Assert.Empty(saved.Entries);
+            Assert.Equal("Моя машина", saved.Car);
+        }
+        finally { window.Close(); }
     }
 
     [AvaloniaFact]

@@ -15,7 +15,14 @@ public class GarageTests
         var file = Path.GetTempFileName();
         try
         {
-            await File.WriteAllTextAsync(file, """{"version":1,"car":"Лада","entries":[],"plans":[]}""");
+            await File.WriteAllTextAsync(file, """
+                {"version":1,"car":"Лада","entries":[
+                  {"id":"7fd06e59-9b7f-4449-a932-7ee020212243","date":"2020-01-01","odometer":10,
+                   "category":"service","title":"ТО","amount":350}],
+                 "plans":[{"id":"687ef575-9b9f-446f-b8eb-bdad991c6289","title":"ТО",
+                   "lastDate":"2020-01-01","lastOdometer":10,"intervalDays":365,"intervalKm":null,
+                   "budget":1000,"lastEntryId":"7fd06e59-9b7f-4449-a932-7ee020212243"}]}
+                """);
             var old = await JournalFile.ReadAsync(file);
             var inspection = new Inspection(Guid.NewGuid(), "Другая машина", Today, BodyStyle.Hatchback, []);
             var report = inspection.Put(new Finding("hood", "Коррозия", 146, "Справа", 990, null));
@@ -26,7 +33,8 @@ public class GarageTests
             var restored = await JournalFile.ReadAsync(file);
             Assert.Equal(_dent, Assert.Single(restored.Garage.Repairs));
             Assert.Equal(990, Assert.Single(restored.Garage.Inspections).Total);
-            Assert.Equal(45, new ExpenseReport(restored, Today).Total);
+            Assert.Equal(395, new ExpenseReport(restored, Today).Total);
+            Assert.Equal(restored.Entries[0].Id, restored.Plans[0].LastEntryId);
             Assert.Equal("hood", Assert.Single(restored.Garage.Shopping));
             Assert.Equal(BodyStyle.Crossover, restored.Garage.Body);
             Assert.Equal("Лада Веста", restored.Car);

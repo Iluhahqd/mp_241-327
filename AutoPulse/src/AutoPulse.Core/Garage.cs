@@ -50,6 +50,7 @@ public sealed record Inspection(Guid Id, string Car, DateOnly Date, BodyStyle Bo
 
 public sealed record Garage
 {
+    public bool Example { get; init; }
     public int? Year { get; init; }
     public BodyStyle Body { get; init; }
     public string Paint { get; init; } = "#5695CD";

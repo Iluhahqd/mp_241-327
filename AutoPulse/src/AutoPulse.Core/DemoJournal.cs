@@ -17,7 +17,7 @@ public static class DemoJournal
             Plan("Смена шин", 160, 55_800, 185, null, 4_000),
             Plan("Проверка тормозов", 21, 62_350, null, 4_000, 3_500),
             Plan("Продление ОСАГО", 251, 52_100, 365, null, 12_800)
-        ], new Garage { Year = 2020 });
+        ], new Garage { Year = 2020, Example = true });
 
         JournalEntry Entry(int daysAgo, int odometer, JournalCategory category, string title, decimal amount) =>
             new(Guid.NewGuid(), today.AddDays(-daysAgo), odometer, category, title, amount);
