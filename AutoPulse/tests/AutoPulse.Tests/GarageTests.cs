@@ -24,9 +24,10 @@ public class GarageTests
                    "budget":1000,"lastEntryId":"7fd06e59-9b7f-4449-a932-7ee020212243"}]}
                 """);
             var old = await JournalFile.ReadAsync(file);
+            Assert.Equal(RimDesign.Factory, old.Garage.RimDesign);
             var inspection = new Inspection(Guid.NewGuid(), "Другая машина", Today, BodyStyle.Hatchback, []);
             var report = inspection.Put(new Finding("hood", "Коррозия", 146, "Справа", 990, null));
-            var garage = old.Garage.Put(_dent).Put(report) with { Year = 2020, Body = BodyStyle.Crossover, Shopping = ["hood"] };
+            var garage = old.Garage.Put(_dent).Put(report) with { Year = 2020, Body = BodyStyle.Crossover, RimDesign = RimDesign.FiveSpoke, Shopping = ["hood"] };
             var journal = old.WithGarage(garage).WithCar("Лада Веста")
                 .Put(new JournalEntry(Guid.NewGuid(), Today, 20, JournalCategory.Fuel, "Бензин", 45));
             await JournalFile.WriteAsync(file, journal);
@@ -37,6 +38,7 @@ public class GarageTests
             Assert.Equal(restored.Entries[0].Id, restored.Plans[0].LastEntryId);
             Assert.Equal("hood", Assert.Single(restored.Garage.Shopping));
             Assert.Equal(BodyStyle.Crossover, restored.Garage.Body);
+            Assert.Equal(RimDesign.FiveSpoke, restored.Garage.RimDesign);
             Assert.Equal("Лада Веста", restored.Car);
         }
         finally { File.Delete(file); }

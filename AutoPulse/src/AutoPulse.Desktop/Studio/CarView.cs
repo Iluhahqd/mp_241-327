@@ -47,11 +47,13 @@ public sealed class CarView : Control
         return new Vector3(color.R, color.G, color.B);
     }
 
-    public void Configure(BodyStyle style, string paint, string rims, bool light, Dictionary<string, Vector3> marks)
+    public void Configure(BodyStyle style, string paint, string rims, bool light, Dictionary<string, Vector3> marks,
+        RimDesign design = RimDesign.Factory)
     {
-        if (_car?.Style != style)
+        var changed = _car?.Style != style;
+        _car = CarModel.Load(style, design);
+        if (changed)
         {
-            _car = CarModel.Load(style);
             _openings.Clear();
             Reset();
             _view = _goal;

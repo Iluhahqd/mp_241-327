@@ -34,14 +34,26 @@ internal sealed class Texture
 
 internal sealed class CarModel
 {
-    private static readonly Dictionary<BodyStyle, CarModel> Cache = [];
+    private static readonly Dictionary<(BodyStyle, RimDesign), CarModel> Cache = [];
     public readonly Mesh[] Meshes;
     public readonly Dictionary<string, Vector3> Centers;
     public readonly BodyStyle Style;
-    public static CarModel Load(BodyStyle style)
+    public static CarModel Load(BodyStyle style, RimDesign design = RimDesign.Factory)
     {
         lock (Cache)
-            return Cache.TryGetValue(style, out var model) ? model : Cache[style] = new(style);
+        {
+            if (Cache.TryGetValue((style, design), out var model)) return model;
+            return Cache[(style, design)] = design == RimDesign.Factory ? new(style) : new(Load(style), design);
+        }
+    }
+
+    private CarModel(CarModel stock, RimDesign design)
+    {
+        Style = stock.Style;
+        Centers = stock.Centers;
+        var groups = stock.Meshes.Where(m => m.Key.StartsWith("rim", StringComparison.Ordinal)).GroupBy(m => m.Key);
+        Meshes = groups.SelectMany(g => RimBuilder.Replace(g, design))
+            .Concat(stock.Meshes.Where(m => !m.Key.StartsWith("rim", StringComparison.Ordinal))).ToArray();
     }
 
     // Читаем только собственные GLB с плотно упакованными float3 и индексами uint32.

@@ -128,6 +128,31 @@ public sealed class ModelTests
         }
     }
 
+    [AvaloniaFact]
+    public void InterchangeableRimsFitTheOriginalWheels()
+    {
+        var renderer = new StudioRenderer(720, 340);
+        foreach (var body in Enum.GetValues<BodyStyle>())
+        foreach (var design in new[] { RimDesign.MultiSpoke, RimDesign.FiveSpoke })
+        {
+            var model = CarModel.Load(body, design);
+            var stock = CarModel.Load(body);
+            foreach (var key in new[] { "rimFL", "rimFR", "rimBL", "rimBR" })
+            {
+                var rim = Assert.Single(model.Meshes, m => m.Key == key && m.Material == "rim");
+                var center = (rim.Positions.Aggregate(Vector3.Min) + rim.Positions.Aggregate(Vector3.Max)) / 2;
+                Assert.InRange(Math.Abs(center.X - stock.Centers[key].X), 0, .025f);
+                Assert.InRange(Math.Abs(center.Y - stock.Centers[key].Y), 0, .025f);
+                Assert.All(rim.Normals, n => Assert.True(float.IsFinite(n.X + n.Y + n.Z)));
+            }
+            renderer.Draw(model, View.Home with { Yaw = .3f }, new(66, 113, 158), new(196, 159, 98),
+                [], [], null, null, false, true);
+            SaveFrame(renderer, $"{body}-{design}");
+            Assert.Contains(Enumerable.Range(0, renderer.Pixels.Length),
+                i => renderer.Hit(i % renderer.Width, i / renderer.Width) == "rimFL");
+        }
+    }
+
     private static void SaveFrame(StudioRenderer renderer, string name)
     {
         if (Environment.GetEnvironmentVariable("AUTOPULSE_SCREENSHOTS") is not { } dir) return;

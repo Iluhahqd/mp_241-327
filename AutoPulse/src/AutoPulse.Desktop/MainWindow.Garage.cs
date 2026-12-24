@@ -86,6 +86,7 @@ public partial class MainWindow
             button.Padding = new Thickness(10, compact ? 5 : 9);
         StudioLayout.Height = _fullScreen ? Math.Max(400, height - 4) : Math.Clamp(height * .51, 357, 620);
         PartDrawer.Width = Bounds.Width < 1110 ? 266 : 305;
+        ModelLabel.FontSize = Bounds.Width < 1050 ? 22 : 28;
     }
 
     private void ExpandStudio(object? sender, RoutedEventArgs e) => SetFullScreen(!_fullScreen);
@@ -187,7 +188,8 @@ public partial class MainWindow
         };
         var switchedBody = Scene.Body != body;
         if (switchedBody) _part = null;
-        Scene.Configure(body, garage.Paint, garage.Rims, _preferences.Light, marks);
+        Scene.Configure(body, garage.Paint, garage.Rims, _preferences.Light, marks,
+            inspection is null ? garage.RimDesign : RimDesign.Factory);
         if (switchedBody && _mode == Mode.Cabin) Scene.Preset(5);
         Scene.Select(_part, false);
         Modes.Children.Clear();
@@ -209,6 +211,17 @@ public partial class MainWindow
         }
         Palette("Кузов", garage.Paint, ["#5695CD", "#C8D3E0", "#32455C", "#BF3A42", "#216F72", "#CA8650"], false);
         Palette("Диски", garage.Rims, ["#BAC4D1", "#4D5766", "#BB966B"], true);
+        var rims = Choice(["Штатные", "5 спиц", "12 спиц"], (int)garage.RimDesign);
+        rims.MinWidth = 125;
+        rims.Margin = new Thickness(0, 1, 14, 1);
+        Avalonia.Automation.AutomationProperties.SetName(rims, "Дизайн дисков");
+        ToolTip.SetTip(rims, "Дизайн дисков");
+        rims.SelectionChanged += (_, _) =>
+        {
+            if (rims.SelectedIndex >= 0 && rims.SelectedIndex != (int)garage.RimDesign)
+                _session.Change(journal.WithGarage(garage with { RimDesign = (RimDesign)rims.SelectedIndex }));
+        };
+        PaintBar.Children.Add(rims);
         PaintBar.Children.Add(Link("Каталог деталей", () => SetMode(Mode.Body), "selected"));
         var report = new ExpenseReport(journal, Today);
         var next = forecast.Items.FirstOrDefault();

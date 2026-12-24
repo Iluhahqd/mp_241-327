@@ -101,7 +101,7 @@ internal static partial class JournalDialogs
         var body = Choice(Bodies);
         var today = DateOnly.FromDateTime(DateTime.Today);
         var date = Field("Дата", FormatDate(today), "ДД.ММ.ГГГГ");
-        return ShowFormAsync(owner, "Осмотр перед покупкой", [("Автомобиль", car), ("Кузов", body), ("Дата", date)],
+        return ShowFormAsync(owner, "Осмотр перед покупкой", [("Автомобиль", car), ("3D-модель", body), ("Дата", date)],
             () => journal.WithGarage(journal.Garage.Put(new Inspection(Guid.NewGuid(), Value(car), ReadDate(date, today),
                 (BodyStyle)body.SelectedIndex, []))));
     }

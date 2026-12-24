@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace AutoPulse.Core;
 
+public enum RimDesign { Factory, FiveSpoke, MultiSpoke }
 public enum BodyStyle { Sedan, Hatchback, Crossover }
 
 public sealed record Quote(decimal Parts, decimal Labour, decimal Materials, decimal Extra, decimal Discount)
@@ -54,6 +55,7 @@ public sealed record Garage
     public int? Year { get; init; }
     public BodyStyle Body { get; init; }
     public string Paint { get; init; } = "#5695CD";
+    public RimDesign RimDesign { get; init; }
     public string Rims { get; init; } = "#BAC4D1";
     public ImmutableList<Repair> Repairs { get; init; } = [];
     public ImmutableList<string> Shopping { get; init; } = [];
@@ -92,7 +94,7 @@ public sealed record Garage
             throw new ArgumentException("Укажите цвет в формате #RRGGBB.");
         if (Repairs is null || Inspections is null || Shopping is null)
             throw new ArgumentException("Неполные данные журнала.");
-        Check(Enum.IsDefined(Body) && Shopping.Distinct().Count() == Shopping.Count);
+        Check(Enum.IsDefined(Body) && Enum.IsDefined(RimDesign) && Shopping.Distinct().Count() == Shopping.Count);
         foreach (var key in Shopping) Parts.Get(key);
 
         var ids = new HashSet<Guid>();

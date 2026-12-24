@@ -26,7 +26,7 @@ public partial class MainWindow
         }, "primary")));
         rows.Add(Text("Каждый осмотр хранится отдельно. Замеры и предварительные суммы не влияют на журнал расходов.", "muted", 14));
         if (journal.Garage.Inspections.IsEmpty)
-            rows.Add(Section(Empty("Создайте осмотр, укажите автомобиль и тип кузова. Затем выберите деталь на модели и запишите состояние, показания толщиномера и стоимость восстановления.")));
+            rows.Add(Section(Empty("Создайте осмотр, укажите автомобиль и 3D-модель. Затем выберите деталь на модели и запишите состояние, показания толщиномера и стоимость восстановления.")));
         foreach (var inspection in journal.Garage.Inspections.OrderByDescending(i => i.Date))
         {
             var details = $"{Labels.Date(inspection.Date)}  /  {Bodies[(int)inspection.Body]}  /  Проверено · {inspection.Findings.Count}";
@@ -128,7 +128,7 @@ public partial class MainWindow
         var map = new Studio.CarView { Height = 290 };
         var garage = _session.Current.Garage;
         map.Configure(garage.Body, garage.Paint, garage.Rims, _preferences.Light,
-            new() { [rule.Part] = _advice.Critical ? Red : Gold });
+            new() { [rule.Part] = _advice.Critical ? Red : Gold }, garage.RimDesign);
         map.Select(rule.Part, false);
         if (rule.Part is "dash" or "steering") map.Preset(5);
         else if (rule.Part == "engine") map.Toggle("hood");
