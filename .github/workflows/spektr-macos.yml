@@ -44,13 +44,6 @@ jobs:
           /bin/sh .vscode/dotnet-mac.sh test Spektr.slnx -c Release
       - name: Build app and verify signature
         run: tools/macos/package.sh ${{ matrix.rid }}
-      - name: Open the packaged app and check the main window
-        run: |
-          dest=$(mktemp -d "$RUNNER_TEMP/Spektr test.XXXXXXXX")
-          ditto -x -k "bin/macos/Spektr-${{ matrix.rid }}.zip" "$dest"
-          codesign --verify --deep --strict "$dest/Spektr.app"
-          open -n "$dest/Spektr.app"
-          xcrun swift tools/macos/check-window.swift "$dest/Spektr.app"
       - uses: actions/upload-artifact@v7
         if: matrix.rid == 'osx-x64'
         with:
@@ -73,3 +66,14 @@ jobs:
           archive: false
           if-no-files-found: error
           retention-days: 30
+      - name: Open the packaged app and check the main window
+        run: |
+          dest=$(mktemp -d "$RUNNER_TEMP/Spektr test.XXXXXXXX")
+          ditto -x -k "bin/macos/Spektr-${{ matrix.rid }}.zip" "$dest"
+          codesign --verify --deep --strict "$dest/Spektr.app"
+          xcrun swiftc tools/macos/check-window.swift -o "$RUNNER_TEMP/check-window"
+          open -n --stdout "$dest/launch.log" --stderr "$dest/errors.log" "$dest/Spektr.app"
+          if ! "$RUNNER_TEMP/check-window" "$dest/Spektr.app"; then
+            tail -n 50 "$dest/launch.log" "$dest/errors.log" || true
+            exit 1
+          fi
