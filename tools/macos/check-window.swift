@@ -4,7 +4,7 @@ import CoreGraphics
 // Отслеживаем только окна экземпляра из проверяемого архива. Размер экрана
 // на виртуальных Mac меняется, в том числе во время загрузки рабочего стола.
 let url = URL(fileURLWithPath: CommandLine.arguments[1]).resolvingSymlinksInPath()
-let bundle = Bundle(url)!
+let bundle = Bundle(url: url)!
 let end = Date().addingTimeInterval(60)
 var reported = Set<String>()
 while Date() < end {
