@@ -12,7 +12,6 @@ internal sealed record Preferences(ThemeChoice Theme = ThemeChoice.Dark, Preview
 {
     internal static readonly string Folder = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Spektr");
-    private static readonly string FilePath = Path.Combine(Folder, "settings.json");
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -28,14 +27,15 @@ internal sealed record Preferences(ThemeChoice Theme = ThemeChoice.Dark, Preview
         _ => ThemeVariant.Default
     };
 
-    public static Preferences Load()
+    public static Preferences Load(string folder)
     {
+        string path = Path.Combine(folder, "settings.json");
         try
         {
-            if (!File.Exists(FilePath))
+            if (!File.Exists(path))
                 return new Preferences();
 
-            using var stream = File.OpenRead(FilePath);
+            using var stream = File.OpenRead(path);
             if (stream.Length <= 16 * 1024 && JsonSerializer.Deserialize<Preferences>(stream, Json) is { } saved)
             {
                 return new Preferences(
@@ -51,9 +51,9 @@ internal sealed record Preferences(ThemeChoice Theme = ThemeChoice.Dark, Preview
         return new Preferences();
     }
 
-    public Task SaveAsync()
+    public Task SaveAsync(string folder)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-        return AtomicFile.WriteTextAsync(FilePath, JsonSerializer.Serialize(this, Json) + "\n");
+        Directory.CreateDirectory(folder);
+        return AtomicFile.WriteTextAsync(Path.Combine(folder, "settings.json"), JsonSerializer.Serialize(this, Json) + "\n");
     }
 }

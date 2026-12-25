@@ -32,10 +32,11 @@ public partial class MainWindow : Window
 
     public MainWindow() : this(false) { }
 
-    internal MainWindow(bool restore)
+    internal MainWindow(bool restore, string? folder = null)
     {
         _persist = restore;
-        _preferences = restore ? Preferences.Load() : new Preferences();
+        _folder = folder ?? Preferences.Folder;
+        _preferences = restore ? Preferences.Load(_folder) : new Preferences();
         InitializeComponent();
 
         ThemeBox.SelectedIndex = (int)_preferences.Theme;
@@ -226,7 +227,7 @@ public partial class MainWindow : Window
         await _settingsGate.WaitAsync();
         try
         {
-            await _preferences.SaveAsync();
+            await _preferences.SaveAsync(_folder);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {

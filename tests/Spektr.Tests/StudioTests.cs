@@ -88,6 +88,9 @@ public sealed class StudioTests : IDisposable
         Assert.True(random.HasSameValues(random.Reverse().Reverse()));
         Assert.False(GradientExport.Supports(random, "css"));
         Assert.Contains("conic-gradient", GradientExport.All[0].Export(g.WithShape(new(GradientKind.Conic))));
+        var radial = g.WithShape(new(GradientKind.Radial, Radius: .4, Scale: 2));
+        Assert.Contains("160%", GradientExport.All[0].Export(radial));
+        Assert.False(GradientExport.Supports(radial.WithShape(radial.Shape with { CenterX = .2 }), "css"));
         Assert.True(GradientPresets.All.Count >= 30);
         Assert.Equal(10, GradientPresets.All.Select(p => p.Category).Distinct().Count());
     }

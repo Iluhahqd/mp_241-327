@@ -29,12 +29,13 @@ public sealed class GradientSurface : Control
     public event Action<int>? Pick;
     public event Action<int>? EditColor;
     public bool Guides { get; set; } = true;
+    internal bool Opaque { get; set; }
     public int Selected { get; set; }
     public double Time { get; private set; }
     public bool Playing { get; private set; }
     private WriteableBitmap? _bitmap;
     private CancellationTokenSource? _pending;
-    private (Gradient Gradient, int W, int H, double Time)? _request;
+    private (Gradient Gradient, int W, int H, double Time, bool Opaque)? _request;
     private int? _drag;
     private bool _moved;
     private Point _anchor;
@@ -110,7 +111,7 @@ public sealed class GradientSurface : Control
         double budget = Playing || Adjusting || _drag != null ? 190000 : 1400000;
         double ratio = Math.Min(1.4, Math.Sqrt(budget / (size.Width * size.Height)));
         int w = Math.Max(1, (int)(size.Width * ratio)), h = Math.Max(1, (int)(size.Height * ratio));
-        var request = (Gradient, w, h, Time);
+        var request = (Gradient, w, h, Time, Opaque);
         if (_request == request) return;
         _request = request;
         _pending?.Cancel();
@@ -122,9 +123,9 @@ public sealed class GradientSurface : Control
             if (_bitmap == null && w * h > 50000)
             {
                 int smallW = Math.Max(1, w / 5), smallH = Math.Max(1, h / 5);
-                Paint(GradientRenderer.Render(request.Gradient, smallW, smallH, request.Time, token), smallW, smallH);
+                Paint(GradientRenderer.Render(request.Gradient, smallW, smallH, request.Time, token, request.Opaque), smallW, smallH);
             }
-            int[] Draw() => GradientRenderer.Render(request.Gradient, w, h, request.Time, token);
+            int[] Draw() => GradientRenderer.Render(request.Gradient, w, h, request.Time, token, request.Opaque);
             bool background = w * h > 50000;
             var pixels = background ? await Task.Run(Draw, token) : Draw();
             if (token.IsCancellationRequested) return;

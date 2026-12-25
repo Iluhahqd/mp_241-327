@@ -24,7 +24,8 @@ public static class GradientExport
         if (s.Inverse || s.Repeat != 1) return false;
         if (s.Kind == GradientKind.Linear)
             return s.Scale == 1 && s.CenterX == .5 && s.CenterY == .5;
-        return id == "css" && s.Kind == GradientKind.Conic;
+        return id == "css" && (s.Kind == GradientKind.Conic ||
+            s.Kind == GradientKind.Radial && s.CenterX == .5 && s.CenterY == .5);
     }
 
     private static void Require(Gradient gradient, string id)
@@ -45,7 +46,11 @@ public static class GradientExport
         public string Export(Gradient gradient)
         {
             Require(gradient, Id);
-            var stops = string.Join(", ", gradient.Stops.Select(stop => $"{stop.Color.Hex} {stop.Position}%"));
+            // Для центра холста радиус closest-side равен половине короткой стороны.
+            double factor = gradient.Shape.Kind == GradientKind.Radial ? 2 * gradient.Shape.Radius * gradient.Shape.Scale : 1;
+            var stops = string.Join(", ", gradient.Stops.Select(stop => $"{stop.Color.Hex} {Number(stop.Position * factor)}%"));
+            if (gradient.Shape.Kind == GradientKind.Radial)
+                return $"background: radial-gradient(circle closest-side, {stops});";
             if (gradient.Shape.Kind == GradientKind.Conic)
                 return $"background: conic-gradient(from {gradient.Angle}deg at {Number(100 * gradient.Shape.CenterX)}% {Number(100 * gradient.Shape.CenterY)}%, {stops});";
             return $"background: linear-gradient({gradient.Angle}deg, {stops});";

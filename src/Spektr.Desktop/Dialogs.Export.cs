@@ -15,7 +15,9 @@ internal static partial class Dialogs
     {
         var body = new StackPanel { Spacing = 12 };
         var dialog = Panel(owner, "Экспорт градиента", 588, 760, body);
-        var preview = new GradientSurface { Gradient = gradient, Height = 104 };
+        var preview = new GradientSurface { Gradient = gradient };
+        var sample = new Border { Height = 146, Padding = new Thickness(6), Child = preview,
+            Classes = { "panel" } };
         preview.Seek(time, false);
         var status = Paragraph("");
         var controls = new StackPanel { Spacing = 9 };
@@ -24,6 +26,10 @@ internal static partial class Dialogs
         var preset = Choices([..sizes.Select(pair => $"{pair.Item1} × {pair.Item2}"), "Свой размер"]);
         var width = Field("1920", 72);
         var height = Field("1080", 72);
+        width.Name = "ExportWidth";
+        height.Name = "ExportHeight";
+        ToolTip.SetTip(width, "Ширина в пикселях");
+        ToolTip.SetTip(height, "Высота в пикселях");
         var ratio = new CheckBox { Content = "Пропорции", FontSize = 13 };
         var quality = Field("92", 61);
         var fps = Field(gradient.Motion.Fps.ToString(), 58);
@@ -61,6 +67,15 @@ internal static partial class Dialogs
             return row;
         }
 
+        void FitPreview()
+        {
+            if (!int.TryParse(width.Text, out int w) || !int.TryParse(height.Text, out int h) || w <= 0 || h <= 0) return;
+            double scale = Math.Min(Math.Max(1, sample.Bounds.Width - 16) / w, 130d / h);
+            preview.Width = Math.Max(1, w * scale);
+            preview.Height = Math.Max(1, h * scale);
+            preview.Radius = Math.Min(7, Math.Min(preview.Width, preview.Height) / 4);
+        }
+        sample.SizeChanged += (_, _) => FitPreview();
         MediaFormat Format() => (MediaFormat)format.SelectedIndex;
         void Refresh()
         {
@@ -69,6 +84,8 @@ internal static partial class Dialogs
             compression.IsVisible = kind != MediaFormat.Png;
             alpha.IsVisible = kind is MediaFormat.Png or MediaFormat.Webp or MediaFormat.Gif;
             encoder.IsVisible = kind == MediaFormat.Mp4;
+            preview.Opaque = !alpha.IsVisible || alpha.IsChecked != true;
+            preview.Seek(video.IsVisible ? 0 : time, false);
             save.IsEnabled = kind != MediaFormat.Mp4 || GradientImage.FindEncoder() != null;
             caption.Text = kind switch
             {
@@ -88,6 +105,7 @@ internal static partial class Dialogs
                 Refresh();
             }
         };
+        alpha.IsCheckedChanged += (_, _) => Refresh();
         format.SelectionChanged += (_, _) => Refresh();
         Refresh();
         preset.SelectionChanged += (_, _) =>
@@ -99,6 +117,7 @@ internal static partial class Dialogs
             height.Text = h.ToString();
             aspect = (double)w / h;
             sync = false;
+            FitPreview();
         };
         ratio.IsCheckedChanged += (_, _) =>
         {
@@ -112,6 +131,7 @@ internal static partial class Dialogs
             preset.SelectedIndex = sizes.Length;
             if (ratio.IsChecked == true) other.Text = Math.Max(1, Math.Round(n * multiplier)).ToString();
             sync = false;
+            FitPreview();
         }
         width.TextChanging += (_, _) => UpdateSize(width, height, 1 / aspect);
         height.TextChanging += (_, _) => UpdateSize(height, width, aspect);
@@ -222,7 +242,7 @@ internal static partial class Dialogs
             controls.Children.Add(control);
         foreach (var control in new Control[] { Heading("Код исходной формы"), codeFormat, code, Flow(copyCode, saveCode) })
             source.Children.Add(control);
-        foreach (var control in new Control[] { preview, controls, actions, bar, status, source })
+        foreach (var control in new Control[] { sample, controls, actions, bar, status, source })
             body.Children.Add(control);
         return dialog.ShowDialog(owner);
     }

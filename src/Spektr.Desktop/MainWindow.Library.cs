@@ -37,12 +37,13 @@ internal sealed class CollectionData
 public partial class MainWindow
 {
     private readonly bool _persist;
+    private readonly string _folder;
     private CollectionData _collection = new();
     private readonly List<GradientPreset> _mine = [];
     private readonly DispatcherTimer _autosave = new() { Interval = TimeSpan.FromMilliseconds(650) };
-    private static string Backup => Path.Combine(Preferences.Folder, "last.spektr.json");
-    private static string LibraryFile => Path.Combine(Preferences.Folder, "library.json");
-    private static string PresetFile(Guid id) => Path.Combine(Preferences.Folder, $"{id:N}.spektr.json");
+    private string Backup => Path.Combine(_folder, "last.spektr.json");
+    private string LibraryFile => Path.Combine(_folder, "library.json");
+    private string PresetFile(Guid id) => Path.Combine(_folder, $"{id:N}.spektr.json");
 
     private void ScheduleSave()
     {
@@ -57,7 +58,7 @@ public partial class MainWindow
         await _settingsGate.WaitAsync();
         try
         {
-            Directory.CreateDirectory(Preferences.Folder);
+            Directory.CreateDirectory(_folder);
             await GradientFile.SaveAsync(Backup, discard ? _session.Saved : _session.Current);
             await AtomicFile.WriteTextAsync(LibraryFile, JsonSerializer.Serialize(_collection));
         }
@@ -126,7 +127,7 @@ public partial class MainWindow
             {
                 if (_persist)
                 {
-                    Directory.CreateDirectory(Preferences.Folder);
+                    Directory.CreateDirectory(_folder);
                     await GradientFile.SaveAsync(PresetFile(id), gradient);
                 }
                 _mine.Insert(0, new(id.ToString(), name, gradient, "Мои"));
