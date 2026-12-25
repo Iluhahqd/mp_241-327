@@ -1,0 +1,57 @@
+{
+  "version": 2,
+  "angle": 0,
+  "stops": [
+    {
+      "color": "#0A1747",
+      "position": 0,
+      "x": null,
+      "y": null,
+      "locked": false
+    },
+    {
+      "color": "#0653BF",
+      "position": 33,
+      "x": null,
+      "y": null,
+      "locked": false
+    },
+    {
+      "color": "#00D6CF",
+      "position": 67,
+      "x": null,
+      "y": null,
+      "locked": false
+    },
+    {
+      "color": "#CF77F6",
+      "position": 100,
+      "x": null,
+      "y": null,
+      "locked": false
+    }
+  ],
+  "shape": {
+    "kind": "multiple",
+    "centerX": 0.5,
+    "centerY": 0.5,
+    "radius": 0.62,
+    "scale": 1,
+    "repeat": 1,
+    "amplitude": 0.13,
+    "frequency": 3,
+    "turns": 3,
+    "inverse": false,
+    "blending": 0.5
+  },
+  "motion": {
+    "kind": "nodes",
+    "duration": 4,
+    "speed": 1,
+    "amplitude": 0.9,
+    "fps": 30,
+    "loops": 0,
+    "backward": false,
+    "ease": 0.25
+  }
+}
