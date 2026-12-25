@@ -52,8 +52,24 @@ jobs:
           open -n "$dest/Spektr.app"
           xcrun swift tools/macos/check-window.swift "$dest/Spektr.app"
       - uses: actions/upload-artifact@v7
+        if: matrix.rid == 'osx-x64'
         with:
-          path: bin/macos/Spektr-${{ matrix.rid }}.zip
+          path: bin/macos/Spektr-osx-x64.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 30
+      # Архивы доступны вместе, даже пока очередь на нативный запуск arm64 занята.
+      - name: Package Apple Silicon build and verify its signature
+        if: matrix.rid == 'osx-x64'
+        run: |
+          tools/macos/package.sh osx-arm64
+          dest=$(mktemp -d "$RUNNER_TEMP/Spektr arm64.XXXXXXXX")
+          ditto -x -k bin/macos/Spektr-osx-arm64.zip "$dest"
+          codesign --verify --deep --strict "$dest/Spektr.app"
+      - uses: actions/upload-artifact@v7
+        if: matrix.rid == 'osx-x64'
+        with:
+          path: bin/macos/Spektr-osx-arm64.zip
           archive: false
           if-no-files-found: error
           retention-days: 30

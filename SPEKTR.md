@@ -11,7 +11,7 @@
 Для работы с исходниками установите [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). Откройте корень репозитория в VS Code с расширением C#. В разделе «Запуск и отладка» выберите **Спектр · отладка** и нажмите **F5**. В меню «Терминал → Запустить задачу…» также есть запуск, сборка и тесты Спектра. В Visual Studio 2026 откройте `Spektr.slnx` и выберите проект `Spektr.Desktop`.
 
 - **Windows** — дважды нажмите [Run.cmd](Run.cmd).
-- **macOS** — откройте [Run.command](Run.command) или выполните `sh Run.command`. Готовые архивы появляются в [Spektr macOS](https://github.com/Iluhahqd/mp_241-327/actions/workflows/spektr-macos.yml) после успешной сборки. Выберите `osx-arm64` для Apple Silicon и `osx-x64` для Intel. Для локальной сборки на Mac выполните `sh tools/macos/package.sh`. Выходной каталог — `bin/macos`. Пакет подписан локально, без Apple Developer ID и нотариального заверения.
+- **macOS** — откройте [Run.command](Run.command) или выполните `sh Run.command`. Готовые архивы появляются в [Spektr macOS](https://github.com/Iluhahqd/mp_241-327/actions/workflows/spektr-macos.yml) после успешной сборки. Выберите `osx-arm64` для Apple Silicon и `osx-x64` для Intel. Для локальной сборки на Mac выполните `sh tools/macos/package.sh`. Выходной каталог — `bin/macos`. Оба архива собираются на Mac с Intel. Запуск на Apple Silicon проверяет отдельное задание. Пакет подписан локально, без Apple Developer ID и нотариального заверения.
 - **Терминал** — из корня репозитория выполните команды ниже.
 
 ```sh
